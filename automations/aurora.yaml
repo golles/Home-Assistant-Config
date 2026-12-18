@@ -1,0 +1,28 @@
+- id: notification_aurora
+  alias: "Notificatie: Noorderlicht"
+  description: >
+    Stuurt een melding naar Discord als de kans op het noorderlicht boven de
+    drempel van de Aurora-integratie komt.
+  mode: single
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.aurora_visibility_zichtbaarheidsmelding
+      from: "off"
+      to: "on"
+  actions:
+    - alias: Send the notification
+      action: notify.discord
+      data:
+        message: ""
+        target: !secret discord_weer
+        data:
+          embed:
+            author:
+              name: National Oceanic and Atmospheric Administration
+              icon_url: https://brands.home-assistant.io/aurora/icon.png
+            color: 11877887 # Purple
+            title: 🌌✨💫 Noorderlicht
+            description: |
+              {{ states("sensor.aurora_visibility_zichtbaarheid") }}% kans op het noorderlicht
+
+              https://www.swpc.noaa.gov/products/aurora-30-minute-forecast
