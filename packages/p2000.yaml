@@ -1,0 +1,53 @@
+automation:
+  - id: notification_p2000
+    alias: "Notificatie: P2000 bericht in de buurt"
+    description: >
+      Stuurt elk nieuw P2000-bericht binnen 250 meter naar Discord, met een
+      kleur en icoon per discipline en een link naar de locatie.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.p2000_buurt
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+    conditions:
+      # Geen melding als de sensor (opnieuw) wordt aangemaakt, bijvoorbeeld na
+      # het herladen van de integratie: dan is to_state het laatste, oude bericht.
+      - condition: template
+        value_template: "{{ trigger.from_state is not none }}"
+    variables:
+      discipline: >-
+        {{ trigger.to_state.attributes.discipline | default('', true) | lower }}
+      latitude: "{{ trigger.to_state.attributes.latitude }}"
+      longitude: "{{ trigger.to_state.attributes.longitude }}"
+      # Icoon en Discord-kleur per discipline.
+      soort: >-
+        {% if "ambulance" in discipline %}ambulance
+        {%- elif "brandweer" in discipline %}brandweer
+        {%- elif "politie" in discipline %}politie
+        {%- else %}overig
+        {%- endif %}
+      icoon: >-
+        {{ {"ambulance": "🚑", "brandweer": "🚒", "politie": "🚓"}.get(soort, "🚨") }}
+      kleur: >-
+        {{ {"ambulance": 16776960, "brandweer": 15158332, "politie": 3447003}.get(soort, 9807270) }}
+    actions:
+      - alias: Send the notification
+        action: notify.discord
+        data:
+          message: ""
+          target: !secret discord_p2000
+          data:
+            embed:
+              color: "{{ kleur }}"
+              title: "{{ icoon }} P2000 melding"
+              description: >-
+                {{ trigger.to_state.state }}
+                {%- if latitude not in [none, 'None', ''] %}
+
+                https://www.google.com/maps/search/?api=1&query={{ latitude }},{{ longitude }}
+                {%- endif %}
