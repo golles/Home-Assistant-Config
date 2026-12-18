@@ -17,8 +17,9 @@
       target:
         entity_id: light.kledingkast
       data:
-        brightness: 153
+        brightness_pct: 60
         color_temp_kelvin: 3500
+        transition: 2
 
     - wait_for_trigger:
         - trigger: template
@@ -33,8 +34,8 @@
       target:
         entity_id: light.kledingkast
       data:
-        brightness: 40
-        transition: 1
+        brightness_pct: 15
+        transition: 2
 
     - delay:
         seconds: 10
@@ -42,6 +43,8 @@
     - action: light.turn_off
       target:
         entity_id: light.kledingkast
+      data:
+        transition: 2
 
 - id: cdc62bcb-3b91-4765-a0a1-020f3a32bb21
   alias: Slaapkamer schakelaar - knoppen en draaiknop
@@ -74,6 +77,9 @@
             - action: light.toggle
               target:
                 entity_id: light.slaapkamer
+              data:
+                brightness_pct: 80
+                transition: 2
 
         - conditions: "{{ action == 'button_2_press' }}"
           sequence:
@@ -89,12 +95,16 @@
             - action: light.toggle
               target:
                 entity_id: light.bedlamp_sander
+              data:
+                brightness_pct: 1
 
         - conditions: "{{ action == 'button_4_press' }}"
           sequence:
             - action: light.toggle
               target:
                 entity_id: light.bedlamp_myrne
+              data:
+                brightness_pct: 1
 
         # Draaiknop: action_step_size (0-255) groeit mee met hoe ver/snel je
         # draait. Nooit lager dan 1, zodat draaien de lamp niet uitzet.
@@ -118,3 +128,47 @@
               data:
                 brightness: "{{ [[current + delta, 1] | max, 255] | min }}"
                 transition: 0.4
+
+- id: e9e27d13-221d-4e7a-b650-205c7da4df81
+  alias: Bedlampknopje Sander - bedlamp togglen
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Sander aan of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "off"
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.bedlamp_sander
+      data:
+        brightness_pct: 1
+
+- id: 6b70a1af-e3a5-488e-a36c-5525e2b378d7
+  alias: Bedlampknopje Myrne - bedlamp togglen
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "off"
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.bedlamp_myrne
+      data:
+        brightness_pct: 1
