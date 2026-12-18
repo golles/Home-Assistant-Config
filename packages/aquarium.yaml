@@ -18,7 +18,7 @@ template:
           {{ states("light.woonkamer_aquarium_licht") not in ("unknown", "unavailable") }}
 
   - button:
-      - name: Aquarium schema
+      - name: Aquarium schema afwezig
         press:
           action: ori.set_schedule
           data:
@@ -49,7 +49,7 @@ template:
               - 18,0,30,20,20,25,30 # Schemer
               - 19,0,0,0,0,0,0 # Nacht
 
-      - name: Aquarium schema met maanlicht
+      - name: Aquarium schema thuis met maanlicht
         press:
           action: ori.set_schedule
           data:
