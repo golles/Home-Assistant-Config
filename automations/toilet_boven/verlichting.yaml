@@ -13,3 +13,53 @@
     - action: light.toggle
       target:
         entity_id: light.toilet_boven
+
+- id: 4fb8e7e3-1215-44db-9645-6daf7ed7cb39
+  alias: Toilet boven beweging - licht bij beweging
+  description: >
+    Aqara bewegingssensor (P1) op het toilet boven. Bij beweging gaat het licht
+    aan; na 30 seconden zonder beweging dimt het als waarschuwing en 10
+    seconden later gaat het uit. Nieuwe beweging zet het licht weer vol.
+    Is het licht intussen met de schakelaar uitgezet, dan blijft het uit.
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.toilet_boven_beweging_occupancy
+      to: "on"
+  conditions: []
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.toilet_boven
+      data:
+        brightness_pct: 60
+        color_temp_kelvin: 3500
+        transition: 2
+
+    - wait_for_trigger:
+        - trigger: state
+          entity_id: binary_sensor.toilet_boven_beweging_occupancy
+          to: "off"
+          for:
+            seconds: 30
+
+    # Met de schakelaar uitgezet: niet opnieuw aanzetten om te dimmen.
+    - condition: state
+      entity_id: light.toilet_boven
+      state: "on"
+
+    # Waarschuwing: 10 seconden voor uit zichtbaar dimmen. Beweging in deze
+    # periode herstart de automation (mode: restart) en zet het licht weer vol.
+    - action: light.turn_on
+      target:
+        entity_id: light.toilet_boven
+      data:
+        brightness_pct: 15
+        transition: 2
+
+    - delay:
+        seconds: 10
+
+    - action: light.turn_off
+      target:
+        entity_id: light.toilet_boven
