@@ -1,0 +1,20 @@
+# Home Assistant runs with network_mode: host on a VM with a single network
+# interface, so HomeKit's mDNS works without an mDNS reflector or advertise_ip.
+
+homekit:
+  filter:
+    include_entities:
+      # Lampen. Van Zigbee-groepen alleen de groep, niet de losse lampen.
+      - light.bedlamp_myrne
+      - light.bedlamp_sander
+      - light.kerstboom
+      - light.kledingkast
+      - light.slaapkamer
+      - light.toilet
+      - light.toilet_boven
+      - light.tv_lamp
+      # Overig
+      - switch.adguard_home_primary_bescherming
+  entity_config:
+    switch.adguard_home_primary_bescherming:
+      name: Internet bescherming
