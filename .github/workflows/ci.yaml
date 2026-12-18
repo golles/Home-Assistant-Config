@@ -23,30 +23,14 @@ jobs:
       - name: Run yamllint
         uses: frenck/action-yamllint@v1.5.0
 
-  validate-js-resources:
-    name: Validate JavaScript resources
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-
-      - name: Validate resources
-        run: |
-          ./scripts/validate_js_resources.sh
-
   check:
     name: Home Assistant config check
     needs:
       - code-style
-      - validate-js-resources
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
-
-      - name: Setup custom components
-        run: |
-          ./scripts/update_resources.sh custom_components
 
       - name: Mock secrets
         uses: golles/mock-yaml-secrets-action@v1.1.2

@@ -4,7 +4,7 @@ automation:
     mode: single
     triggers:
       - trigger: state
-        entity_id: sensor.myip
+        entity_id: sensor.remote_ip
     conditions:
       - condition: template
         value_template: >-
@@ -20,5 +20,5 @@ automation:
               color: 16753920 # Orange
               title: 🌍 Externe IP gewijzigd
               description: |
-                Nieuwe ip: {{ states('sensor.myip') }}
+                Nieuwe ip: {{ states('sensor.remote_ip') }}
                 Check of de DDNS update gelukt is

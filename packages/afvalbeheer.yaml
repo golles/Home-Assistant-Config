@@ -1,15 +1,3 @@
-homeassistant:
-  customize:
-    sensor.purmerend_restafval:
-      friendly_name: Restafval
-      entity_picture: /local/afval/purmerend_restafval.jpg
-    sensor.purmerend_papier:
-      friendly_name: Papier
-      entity_picture: /local/afval/purmerend_papier.jpg
-    sensor.purmerend_bio_afval:
-      friendly_name: Bio
-      entity_picture: /local/afval/purmerend_bio.jpg
-
 automation:
   - id: notification_afval
     alias: "Notificatie: Afval wordt morgen opgehaald"
@@ -19,7 +7,7 @@ automation:
         {{
           states.sensor
             | selectattr("attributes.Wastecollector", "defined")
-            | selectattr("attributes.Days_until", "eq", 1)
+            | selectattr("attributes.Days_until", "eq", 0)
             | map(attribute="entity_id")
             | first
             | default("none")
@@ -31,9 +19,9 @@ automation:
       - condition: template
         value_template: >-
           {{ entity != "none" }}
-      - condition: state
-        entity_id: input_boolean.vacation_mode
-        state: "off"
+      # - condition: state
+      #   entity_id: input_boolean.vacation_mode
+      #   state: "off"
     actions:
       - alias: Send the notification
         action: notify.discord
@@ -45,6 +33,6 @@ automation:
               title: 🗑️ Afval
               description: |
                 Morgen wordt de **{{ state_attr(entity, "friendly_name") | upper }}** container geleegd.
-              thumbnail:
-                url: >-
-                  {{ state_attr(entity, "entity_picture") | replace("/local/", "https://raw.githubusercontent.com/golles/Home-Assistant-Config/refs/heads/main/www/") }}
+              # thumbnail:
+              #   url: >-
+              #     {{ state_attr(entity, "entity_picture") }}

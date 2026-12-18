@@ -1,17 +1,15 @@
-- id: toilet_light_auto
-  alias: Toiletlamp automatisch aan/uit door aanwezigheid
-  use_blueprint:
-    path: golles/motion-activated_scenes.yaml
-    input:
-      day_end_time: 00:00:00
-      motion_entity: binary_sensor.toilet_beweging_occupancy
-      cool_down: 90
-      light_entity: light.toilet
-      illuminance_entity: sensor.toilet_beweging_illuminance
-      illuminance_below: 100
-      day_start_time: 08:00:00
-      day_scene: scene.toilet_helder
-      day_scene_before_off: scene.toilet_gedimd
-      night_scene: scene.toilet_ontspannen
-      night_scene_before_off: scene.toilet_nachtlampje
-      no_motion_wait: 15
+- id: 01bcf34c-38d2-44b2-af08-bd7fe7f90e59
+  alias: Toilet schakelaar - licht togglen
+  description: >
+    Hue wall switch module (drukknop, device_mode single_push_button).
+    Een druk op de knop zet het toiletlicht aan of uit.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Toilet schakelaar/action
+      payload: left_press
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.toilet

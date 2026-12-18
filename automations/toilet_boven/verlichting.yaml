@@ -1,0 +1,15 @@
+- id: 8923870b-5d0d-4432-85de-587aa63aec05
+  alias: Toilet boven schakelaar - licht togglen
+  description: >
+    Hue wall switch module. Een druk op de knop zet het licht op het
+    toilet boven aan of uit.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Toilet boven schakelaar/action
+      payload: left_press
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.toilet_boven
