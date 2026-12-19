@@ -1,22 +1,15 @@
 - id: notification_aurora
   alias: "Notificatie: Noorderlicht"
+  description: >
+    Stuurt een melding naar Discord als de kans op het noorderlicht boven de
+    drempel van de Aurora-integratie komt.
+  mode: single
   triggers:
     - trigger: state
-      entity_id: binary_sensor.aurora_visibility_visibility_alert
+      entity_id: binary_sensor.aurora_visibility_zichtbaarheidsmelding
       from: "off"
       to: "on"
   actions:
-    - if:
-        - condition: state
-          entity_id: media_player.lg_c9
-          state: "on"
-      then:
-        - alias: Sent a notification to the tv
-          action: notify.lg_c9
-          data:
-            message: >-
-              {{ states("sensor.aurora_visibility_visibility") }}% kans op het noorderlicht
-
     - alias: Send the notification
       action: notify.discord
       data:
@@ -30,6 +23,6 @@
             color: 11877887 # Purple
             title: 🌌✨💫 Noorderlicht
             description: |
-              {{ states("sensor.aurora_visibility_visibility") }}% kans op het noorderlicht
+              {{ states("sensor.aurora_visibility_zichtbaarheid") }}% kans op het noorderlicht
 
               https://www.swpc.noaa.gov/products/aurora-30-minute-forecast

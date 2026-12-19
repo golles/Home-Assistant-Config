@@ -1,30 +1,174 @@
-- id: slaapkamer_light_auto
-  alias: Slaapkamerlamp automatisch aan/uit door aanwezigheid
-  use_blueprint:
-    path: golles/motion-activated_scenes.yaml
-    input:
-      day_end_time: 00:00:00
-      motion_entity: binary_sensor.slaapkamer_beweging_occupancy
-      cool_down: 60
-      light_entity: light.slaapkamer_plafond_groep
-      illuminance_entity: sensor.slaapkamer_lichtsterkte_illuminance
-      illuminance_below: 10
-      day_start_time: 08:00:00
-      day_scene: scene.slaapkamer_plafond_groep_helder
-      day_scene_before_off: scene.slaapkamer_plafond_groep_gedimd
-      night_scene: scene.slaapkamer_plafond_groep_ontspannen
-      night_scene_before_off: scene.slaapkamer_plafond_groep_nachtlampje
-      no_motion_wait: 15
-
-- id: enable_slaapkamer_light_auto
-  alias: Slaapkamerlamp weer automatisch na rolluik open
-  mode: single
-  max_exceeded: silent
+- id: 1279a62b-ef1d-48ce-a580-f59dfda5ee32
+  alias: Kledingkast - licht bij beweging
+  description: >
+    Twee Hue bewegingssensoren in de kledingkast. Bij beweging gaat het licht
+    aan; na 30 seconden zonder beweging dimt het als waarschuwing en 10
+    seconden later gaat het uit. Nieuwe beweging zet het licht weer vol.
+  mode: restart
   triggers:
     - trigger: state
-      entity_id: cover.slaapkamer
-      attribute: current_position
-      to: 100
+      entity_id:
+        - binary_sensor.kledingkast_beweging_1_occupancy
+        - binary_sensor.kledingkast_beweging_2_occupancy
+      to: "on"
+  conditions: []
   actions:
-    - action: automation.turn_on
-      entity_id: automation.slaapkamerlamp_automatisch_aan_uit_door_aanwezigheid
+    - action: light.turn_on
+      target:
+        entity_id: light.kledingkast
+      data:
+        brightness_pct: 60
+        color_temp_kelvin: 3500
+        transition: 2
+
+    - wait_for_trigger:
+        - trigger: template
+          value_template: >
+            {{ is_state('binary_sensor.kledingkast_beweging_1_occupancy', 'off')
+               and is_state('binary_sensor.kledingkast_beweging_2_occupancy', 'off') }}
+          for:
+            seconds: 30
+
+    # Waarschuwing: 10 seconden voor uit zichtbaar dimmen. Beweging in deze periode herstart de automation (mode: restart) en zet het licht weer vol.
+    - action: light.turn_on
+      target:
+        entity_id: light.kledingkast
+      data:
+        brightness_pct: 15
+        transition: 2
+
+    - delay:
+        seconds: 10
+
+    - action: light.turn_off
+      target:
+        entity_id: light.kledingkast
+      data:
+        transition: 2
+
+- id: cdc62bcb-3b91-4765-a0a1-020f3a32bb21
+  alias: Slaapkamer schakelaar - knoppen en draaiknop
+  description: >
+    Hue Tap dial switch. Knop 1 togglet de slaapkamer, knop 2 zet alles uit,
+    knop 3 en 4 de bedlampjes, de draaiknop dimt de slaapkamer.
+  mode: queued
+  max: 20
+  triggers:
+    # Hoofdtopic in plaats van /action: alleen hier zit action_step_size bij.
+    - trigger: mqtt
+      topic: zigbee2mqtt/Slaapkamer schakelaar
+  variables:
+    action: "{{ trigger.payload_json.action | default('') }}"
+    step_size: "{{ trigger.payload_json.action_step_size | default(0) | int }}"
+  conditions:
+    - condition: template
+      value_template: >
+        {{ action in ['button_1_press',
+                      'button_2_press',
+                      'button_3_press',
+                      'button_4_press',
+                      'brightness_step_up',
+                      'brightness_step_down'
+                      ] }}
+  actions:
+    - choose:
+        - conditions: "{{ action == 'button_1_press' }}"
+          sequence:
+            - action: light.toggle
+              target:
+                entity_id: light.slaapkamer
+              data:
+                brightness_pct: 80
+                transition: 2
+
+        - conditions: "{{ action == 'button_2_press' }}"
+          sequence:
+            - action: light.turn_off
+              target:
+                entity_id:
+                  - light.slaapkamer
+                  - light.bedlamp_sander
+                  - light.bedlamp_myrne
+
+        - conditions: "{{ action == 'button_3_press' }}"
+          sequence:
+            - action: light.toggle
+              target:
+                entity_id: light.bedlamp_sander
+              data:
+                brightness_pct: 1
+
+        - conditions: "{{ action == 'button_4_press' }}"
+          sequence:
+            - action: light.toggle
+              target:
+                entity_id: light.bedlamp_myrne
+              data:
+                brightness_pct: 1
+
+        # Draaiknop: action_step_size (0-255) groeit mee met hoe ver/snel je
+        # draait. Nooit lager dan 1, zodat draaien de lamp niet uitzet.
+        # Naar de losse lampen i.p.v. de Zigbee-groep: groepscommando's zijn
+        # broadcasts en bij snel draaien geeft de coordinator dan BUSY.
+        - conditions: >-
+            {{ action == 'brightness_step_up' or is_state('light.slaapkamer', 'on') }}
+          sequence:
+            - variables:
+                current: >-
+                  {{ state_attr('light.slaapkamer', 'brightness') | int(0)
+                     if is_state('light.slaapkamer', 'on') else 0 }}
+                delta: "{{ step_size if action == 'brightness_step_up' else -step_size }}"
+            - action: light.turn_on
+              target:
+                entity_id:
+                  - light.slaapkamer_noord
+                  - light.slaapkamer_oost
+                  - light.slaapkamer_zuid
+                  - light.slaapkamer_west
+              data:
+                brightness: "{{ [[current + delta, 1] | max, 255] | min }}"
+                transition: 0.4
+
+- id: e9e27d13-221d-4e7a-b650-205c7da4df81
+  alias: Bedlampknopje Sander - bedlamp togglen
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Sander aan of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "off"
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.bedlamp_sander
+      data:
+        brightness_pct: 1
+
+- id: 6b70a1af-e3a5-488e-a36c-5525e2b378d7
+  alias: Bedlampknopje Myrne - bedlamp togglen
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "off"
+  conditions: []
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.bedlamp_myrne
+      data:
+        brightness_pct: 1

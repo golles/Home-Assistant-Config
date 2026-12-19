@@ -1,7 +1,5 @@
 ignore: |
   custom_components/*
-  external/*
-  themes/*
   www/*
 
 rules:
