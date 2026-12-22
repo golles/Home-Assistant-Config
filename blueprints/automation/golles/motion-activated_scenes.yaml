@@ -1,0 +1,267 @@
+blueprint:
+  name: Motion-Activated Scenes with Time and Light-Level Control
+  description: |
+    Automate lighting based on motion, time of day, and ambient light levels.
+    - Lights turn **on** with a day or night scene when motion is detected.
+    - When there is no motion for a while, the light dims as a warning and
+      turns **off** shortly after. New motion restores the scene.
+    - Optionally only turn on when it is dark enough, and turn off when it is
+      bright enough.
+    - If the light is turned off by hand in the meantime, it stays off.
+
+    Ideal for use with motion sensors, illuminance sensors, and smart lighting systems.
+  domain: automation
+  author: golles
+  source_url: https://raw.githubusercontent.com/golles/Home-Assistant-Config/main/blueprints/automation/golles/motion-activated_scenes.yaml
+  input:
+    motion_entity:
+      name: Motion Sensors
+      description: One or more motion sensors. Motion on any of them turns the light on; it turns off when none of them sees motion.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+              device_class: occupancy
+            - domain: binary_sensor
+              device_class: motion
+    light_entity:
+      name: Light Entity
+      description: The light (or group) to control.
+      selector:
+        entity:
+          filter:
+            domain: light
+
+    scenes:
+      name: Scenes
+      icon: mdi:palette
+      input:
+        day_start_time:
+          name: Day Start Time
+          description: Time from which the day scene is used.
+          default: "07:00:00"
+          selector:
+            time:
+        day_end_time:
+          name: Day End Time
+          description: Time until which the day scene is used. May be after midnight, e.g. 00:00.
+          default: "23:00:00"
+          selector:
+            time:
+        day_scene:
+          name: Day Scene
+          description: Scene to activate during the day.
+          selector:
+            entity:
+              filter:
+                domain: scene
+        night_scene:
+          name: Night Scene
+          description: Scene to activate during the night. Leave empty to use the day scene.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: scene
+        transition:
+          name: Transition
+          default: 1
+          selector:
+            number:
+              min: 0
+              max: 5
+              step: 0.5
+              unit_of_measurement: s
+
+    turn_off:
+      name: Turning off
+      icon: mdi:timer-outline
+      input:
+        no_motion_wait:
+          name: Wait Time Without Motion
+          description: >
+            Time without motion before the light dims. This comes on top of the
+            time the motion sensor itself needs to clear.
+          default: 60
+          selector:
+            number:
+              min: 0
+              max: 1800
+              step: 5
+              unit_of_measurement: seconds
+              mode: box
+        dim_brightness:
+          name: Dimmed Brightness
+          description: Brightness to dim to as a warning before turning off.
+          default: 15
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+              mode: slider
+        dim_duration:
+          name: Dimmed Duration
+          description: Time to stay dimmed before turning off. New motion in this time restores the scene.
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 120
+              step: 1
+              unit_of_measurement: seconds
+              mode: slider
+
+    light_level:
+      name: Light level (optional)
+      icon: mdi:brightness-6
+      collapsed: true
+      input:
+        illuminance_entity:
+          name: Illuminance Sensor
+          description: Leave empty to always turn on with motion.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: sensor
+                device_class: illuminance
+        illuminance_below:
+          name: Minimum Illuminance to Turn On
+          description: Lights only turn on when the illuminance is below this value.
+          default: 10
+          selector:
+            number:
+              min: 0
+              max: 1000
+              unit_of_measurement: lx
+              mode: box
+        illuminance_above:
+          name: Maximum Illuminance to Turn Off
+          description: >
+            Lights turn off when the illuminance stays above this value for 5
+            minutes. 0 disables this. Mind that the light itself can push the
+            sensor above this value.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 1000
+              unit_of_measurement: lx
+              mode: box
+
+# Restart mode ensures the automation reacts to subsequent motion. Triggers
+# that don't pass the conditions below don't start a run, so they never cancel
+# a pending turn off.
+mode: restart
+max_exceeded: silent
+
+trigger_variables:
+  illuminance_entity: !input illuminance_entity
+  illuminance_below: !input illuminance_below
+  illuminance_above: !input illuminance_above
+
+triggers:
+  - trigger: state
+    id: motion_on
+    entity_id: !input motion_entity
+    to: "on"
+  - trigger: template
+    id: illuminance_low
+    value_template: >-
+      {{ illuminance_entity != ''
+         and states(illuminance_entity) | float(999999) < illuminance_below | float }}
+    for:
+      minutes: 5
+  - trigger: template
+    id: illuminance_high
+    value_template: >-
+      {{ illuminance_entity != '' and illuminance_above | float > 0
+         and states(illuminance_entity) | float(0) > illuminance_above | float }}
+    for:
+      minutes: 5
+
+variables:
+  motion_input: !input motion_entity
+  motion_entities: "{{ [motion_input] if motion_input is string else motion_input }}"
+  light_entity: !input light_entity
+  day_start_time: !input day_start_time
+  day_end_time: !input day_end_time
+  day_scene: !input day_scene
+  night_scene_input: !input night_scene
+  night_scene: "{{ night_scene_input if night_scene_input else day_scene }}"
+  transition: !input transition
+  no_motion_wait: !input no_motion_wait
+  dim_brightness: !input dim_brightness
+  dim_duration: !input dim_duration
+  motion_detected: "{{ motion_entities | select('is_state', 'on') | list | length > 0 }}"
+  dark_enough: >-
+    {{ illuminance_entity == ''
+       or states(illuminance_entity) | float(0) < illuminance_below | float }}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {% if trigger.id == 'motion_on' %}
+        {{ is_state(light_entity, 'on') or dark_enough }}
+      {% elif trigger.id == 'illuminance_low' %}
+        {{ motion_detected and is_state(light_entity, 'off') }}
+      {% else %}
+        {{ is_state(light_entity, 'on') }}
+      {% endif %}
+
+actions:
+  - if:
+      - condition: trigger
+        id: illuminance_high
+    then:
+      - alias: Turn off light due to high illuminance
+        action: light.turn_off
+        target:
+          entity_id: "{{ light_entity }}"
+        data:
+          transition: "{{ transition }}"
+      - stop: Too bright
+
+  - alias: Activate day or night scene
+    action: scene.turn_on
+    target:
+      entity_id: >-
+        {% set start = today_at(day_start_time) %}
+        {% set end = today_at(day_end_time) %}
+        {% set day = start <= now() < end if start < end
+                     else now() >= start or now() < end %}
+        {{ day_scene if day else night_scene }}
+    data:
+      transition: "{{ transition }}"
+
+  - alias: Wait until no sensor sees motion
+    wait_for_trigger:
+      - trigger: template
+        value_template: >-
+          {{ motion_entities | select('is_state', 'on') | list | length == 0 }}
+        for:
+          seconds: "{{ no_motion_wait }}"
+
+  - alias: Stop when the light was turned off by hand
+    condition: template
+    value_template: "{{ is_state(light_entity, 'on') }}"
+
+  - alias: Dim as a warning
+    action: light.turn_on
+    target:
+      entity_id: "{{ light_entity }}"
+    data:
+      brightness_pct: "{{ dim_brightness }}"
+      transition: "{{ transition }}"
+
+  - delay:
+      seconds: "{{ dim_duration }}"
+
+  - alias: Turn off light
+    action: light.turn_off
+    target:
+      entity_id: "{{ light_entity }}"
+    data:
+      transition: "{{ transition }}"
