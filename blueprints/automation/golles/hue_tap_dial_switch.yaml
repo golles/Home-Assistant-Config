@@ -1,0 +1,137 @@
+blueprint:
+  name: Hue Tap dial switch (Zigbee2MQTT)
+  description: >
+    Vier knoppen en een draaiknop van een Hue Tap dial switch via
+    Zigbee2MQTT. Per knop kies je zelf de acties. De draaiknop dimt een lamp
+    of groep: hoe verder en sneller je draait, hoe groter de stap. Draaien
+    zet de lamp nooit uit en zet hem aan als je naar rechts draait.
+  domain: automation
+  author: golles
+  input:
+    device_name:
+      name: Naam in Zigbee2MQTT
+      description: De friendly name van de schakelaar, bijvoorbeeld "Slaapkamer schakelaar".
+      selector:
+        text:
+    base_topic:
+      name: Zigbee2MQTT base topic
+      default: zigbee2mqtt
+      selector:
+        text:
+
+    buttons:
+      name: Knoppen
+      icon: mdi:gesture-tap-button
+      input:
+        button_1:
+          name: Knop 1
+          default: []
+          selector:
+            action:
+        button_2:
+          name: Knop 2
+          default: []
+          selector:
+            action:
+        button_3:
+          name: Knop 3
+          default: []
+          selector:
+            action:
+        button_4:
+          name: Knop 4
+          default: []
+          selector:
+            action:
+
+    dial:
+      name: Draaiknop
+      icon: mdi:knob
+      input:
+        dial_light:
+          name: Lamp of groep
+          description: >
+            Hiervan wordt de huidige helderheid gelezen. Laat leeg om de
+            draaiknop niets te laten doen.
+          default: ""
+          selector:
+            entity:
+              filter:
+                domain: light
+        dial_lights:
+          name: Losse lampen (optioneel)
+          description: >
+            Stuur het dimmen naar deze losse lampen in plaats van naar de lamp
+            of groep hierboven. Gebruik dit voor een Zigbee-groep:
+            groepscommando's zijn broadcasts en bij snel draaien weigert de
+            coordinator die (BUSY).
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                domain: light
+        dial_transition:
+          name: Overgang
+          default: 0.4
+          selector:
+            number:
+              min: 0
+              max: 2
+              step: 0.1
+              unit_of_measurement: s
+
+mode: queued
+max: 20
+
+trigger_variables:
+  device_name: !input device_name
+  base_topic: !input base_topic
+
+triggers:
+  # Hoofdtopic in plaats van /action: alleen hier zit action_step_size bij.
+  - trigger: mqtt
+    topic: "{{ base_topic }}/{{ device_name }}"
+
+variables:
+  dial_light: !input dial_light
+  dial_lights: !input dial_lights
+  dial_transition: !input dial_transition
+  action: "{{ trigger.payload_json.action | default('') }}"
+  step_size: "{{ trigger.payload_json.action_step_size | default(0) | int }}"
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ action in ['button_1_press', 'button_2_press', 'button_3_press',
+                    'button_4_press', 'brightness_step_up',
+                    'brightness_step_down'] }}
+
+actions:
+  - choose:
+      - conditions: "{{ action == 'button_1_press' }}"
+        sequence: !input button_1
+      - conditions: "{{ action == 'button_2_press' }}"
+        sequence: !input button_2
+      - conditions: "{{ action == 'button_3_press' }}"
+        sequence: !input button_3
+      - conditions: "{{ action == 'button_4_press' }}"
+        sequence: !input button_4
+
+      # action_step_size (0-255) groeit mee met hoe ver/snel je draait.
+      # Nooit lager dan 1, zodat draaien de lamp niet uitzet.
+      - conditions: >-
+          {{ dial_light != ''
+             and (action == 'brightness_step_up' or is_state(dial_light, 'on')) }}
+        sequence:
+          - variables:
+              current: >-
+                {{ state_attr(dial_light, 'brightness') | int(0)
+                   if is_state(dial_light, 'on') else 0 }}
+              delta: "{{ step_size if action == 'brightness_step_up' else -step_size }}"
+          - action: light.turn_on
+            target:
+              entity_id: "{{ dial_lights if dial_lights | length > 0 else [dial_light] }}"
+            data:
+              brightness: "{{ [[current + delta, 1] | max, 255] | min }}"
+              transition: "{{ dial_transition }}"

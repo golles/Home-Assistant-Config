@@ -51,83 +51,42 @@
   description: >
     Hue Tap dial switch. Knop 1 togglet de slaapkamer, knop 2 zet alles uit,
     knop 3 en 4 de bedlampjes, de draaiknop dimt de slaapkamer.
-  mode: queued
-  max: 20
-  triggers:
-    # Hoofdtopic in plaats van /action: alleen hier zit action_step_size bij.
-    - trigger: mqtt
-      topic: zigbee2mqtt/Slaapkamer schakelaar
-  variables:
-    action: "{{ trigger.payload_json.action | default('') }}"
-    step_size: "{{ trigger.payload_json.action_step_size | default(0) | int }}"
-  conditions:
-    - condition: template
-      value_template: >
-        {{ action in ['button_1_press',
-                      'button_2_press',
-                      'button_3_press',
-                      'button_4_press',
-                      'brightness_step_up',
-                      'brightness_step_down'
-                      ] }}
-  actions:
-    - choose:
-        - conditions: "{{ action == 'button_1_press' }}"
-          sequence:
-            - action: light.toggle
-              target:
-                entity_id: light.slaapkamer
-              data:
-                brightness_pct: 80
-                transition: 2
-
-        - conditions: "{{ action == 'button_2_press' }}"
-          sequence:
-            - action: light.turn_off
-              target:
-                entity_id:
-                  - light.slaapkamer
-                  - light.bedlamp_sander
-                  - light.bedlamp_myrne
-
-        - conditions: "{{ action == 'button_3_press' }}"
-          sequence:
-            - action: light.toggle
-              target:
-                entity_id: light.bedlamp_sander
-              data:
-                brightness_pct: 1
-
-        - conditions: "{{ action == 'button_4_press' }}"
-          sequence:
-            - action: light.toggle
-              target:
-                entity_id: light.bedlamp_myrne
-              data:
-                brightness_pct: 1
-
-        # Draaiknop: action_step_size (0-255) groeit mee met hoe ver/snel je
-        # draait. Nooit lager dan 1, zodat draaien de lamp niet uitzet.
-        # Naar de losse lampen i.p.v. de Zigbee-groep: groepscommando's zijn
-        # broadcasts en bij snel draaien geeft de coordinator dan BUSY.
-        - conditions: >-
-            {{ action == 'brightness_step_up' or is_state('light.slaapkamer', 'on') }}
-          sequence:
-            - variables:
-                current: >-
-                  {{ state_attr('light.slaapkamer', 'brightness') | int(0)
-                     if is_state('light.slaapkamer', 'on') else 0 }}
-                delta: "{{ step_size if action == 'brightness_step_up' else -step_size }}"
-            - action: light.turn_on
-              target:
-                entity_id:
-                  - light.slaapkamer_noord
-                  - light.slaapkamer_oost
-                  - light.slaapkamer_zuid
-                  - light.slaapkamer_west
-              data:
-                brightness: "{{ [[current + delta, 1] | max, 255] | min }}"
-                transition: 0.4
+  use_blueprint:
+    path: golles/hue_tap_dial_switch.yaml
+    input:
+      device_name: Slaapkamer schakelaar
+      button_1:
+        - action: light.toggle
+          target:
+            entity_id: light.slaapkamer
+          data:
+            brightness_pct: 80
+            transition: 2
+      button_2:
+        - action: light.turn_off
+          target:
+            entity_id:
+              - light.slaapkamer
+              - light.bedlamp_sander
+              - light.bedlamp_myrne
+      button_3:
+        - action: light.toggle
+          target:
+            entity_id: light.bedlamp_sander
+          data:
+            brightness_pct: 1
+      button_4:
+        - action: light.toggle
+          target:
+            entity_id: light.bedlamp_myrne
+          data:
+            brightness_pct: 1
+      dial_light: light.slaapkamer
+      dial_lights:
+        - light.slaapkamer_noord
+        - light.slaapkamer_oost
+        - light.slaapkamer_zuid
+        - light.slaapkamer_west
 
 - id: e9e27d13-221d-4e7a-b650-205c7da4df81
   alias: Bedlampknopje Sander - bedlamp togglen
