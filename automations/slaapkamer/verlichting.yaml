@@ -22,19 +22,34 @@
 - id: cdc62bcb-3b91-4765-a0a1-020f3a32bb21
   alias: Slaapkamer schakelaar - knoppen en draaiknop
   description: >
-    Hue Tap dial switch. Knop 1 togglet de slaapkamer, knop 2 zet alles uit,
-    knop 3 en 4 de bedlampjes, de draaiknop dimt de slaapkamer.
+    Hue Tap dial switch. Knop 1 zet de slaapkamer aan (overdag Helder, 's
+    nachts Ontspannen) of uit, knop 2 zet alles uit, knop 3 en 4 de
+    bedlampjes (Nachtlampje), de draaiknop dimt de slaapkamer.
   use_blueprint:
     path: golles/hue_tap_dial_switch.yaml
     input:
       device_name: Slaapkamer schakelaar
       button_1:
-        - action: light.toggle
-          target:
-            entity_id: light.slaapkamer
-          data:
-            brightness_pct: 80
-            transition: 2
+        - if:
+            - condition: state
+              entity_id: light.slaapkamer
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.slaapkamer
+              data:
+                transition: 2
+          else:
+            # Overdag (08:00-00:00) Helder, 's nachts Ontspannen.
+            - action: scene.turn_on
+              target:
+                entity_id: >-
+                  {{ 'scene.slaapkamer_1_helder'
+                     if now() >= today_at('08:00')
+                     else 'scene.slaapkamer_5_ontspannen' }}
+              data:
+                transition: 2
       button_2:
         - action: light.turn_off
           target:
@@ -43,17 +58,35 @@
               - light.bedlamp_sander
               - light.bedlamp_myrne
       button_3:
-        - action: light.toggle
-          target:
-            entity_id: light.bedlamp_sander
-          data:
-            brightness_pct: 1
+        - if:
+            - condition: state
+              entity_id: light.bedlamp_sander
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.bedlamp_sander
+          else:
+            - action: scene.turn_on
+              target:
+                entity_id: scene.bedlamp_sander_3_nachtlampje
+              data:
+                transition: 1
       button_4:
-        - action: light.toggle
-          target:
-            entity_id: light.bedlamp_myrne
-          data:
-            brightness_pct: 1
+        - if:
+            - condition: state
+              entity_id: light.bedlamp_myrne
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.bedlamp_myrne
+          else:
+            - action: scene.turn_on
+              target:
+                entity_id: scene.bedlamp_myrne_3_nachtlampje
+              data:
+                transition: 1
       dial_light: light.slaapkamer
       dial_lights:
         - light.slaapkamer_noord
@@ -64,7 +97,8 @@
 - id: e9e27d13-221d-4e7a-b650-205c7da4df81
   alias: Bedlampknopje Sander - bedlamp togglen
   description: >
-    Hue Smart Button. Een korte druk zet het bedlampje van Sander aan of uit.
+    Hue Smart Button. Een korte druk zet het bedlampje van Sander aan
+    (Nachtlampje) of uit.
     De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
     zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
   mode: single
@@ -77,16 +111,26 @@
       payload: "off"
   conditions: []
   actions:
-    - action: light.toggle
-      target:
-        entity_id: light.bedlamp_sander
-      data:
-        brightness_pct: 1
+    - if:
+        - condition: state
+          entity_id: light.bedlamp_sander
+          state: "on"
+      then:
+        - action: light.turn_off
+          target:
+            entity_id: light.bedlamp_sander
+      else:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.bedlamp_sander_3_nachtlampje
+          data:
+            transition: 1
 
 - id: 6b70a1af-e3a5-488e-a36c-5525e2b378d7
   alias: Bedlampknopje Myrne - bedlamp togglen
   description: >
-    Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan of uit.
+    Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan
+    (Nachtlampje) of uit.
     De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
     zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
   mode: single
@@ -99,8 +143,17 @@
       payload: "off"
   conditions: []
   actions:
-    - action: light.toggle
-      target:
-        entity_id: light.bedlamp_myrne
-      data:
-        brightness_pct: 1
+    - if:
+        - condition: state
+          entity_id: light.bedlamp_myrne
+          state: "on"
+      then:
+        - action: light.turn_off
+          target:
+            entity_id: light.bedlamp_myrne
+      else:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.bedlamp_myrne_3_nachtlampje
+          data:
+            transition: 1
