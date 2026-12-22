@@ -4,8 +4,11 @@ script:
     description: >
       Zet de standaard scènes als Zigbee-scène op elk device met het label
       "Standaard scenes". Lampen zonder kleurtemperatuur krijgen alleen de
-      scènes die alleen helderheid gebruiken; overige scènes worden daar
-      verwijderd. Opnieuw draaien overschrijft dezelfde ID's.
+      scènes die alleen helderheid gebruiken. Scènes die een device heeft maar
+      die er niet (meer) horen, worden verwijderd; alleen scènes die echt
+      bestaan, dus zonder NOT_FOUND-fouten. Opnieuw draaien geeft hetzelfde
+      resultaat. Groepen gaan langzaam (4 seconden per commando) om
+      BUSY-fouten te voorkomen.
     icon: mdi:palette
     mode: single
     variables:
@@ -57,24 +60,52 @@ script:
           sequence:
             - variables:
                 device_naam: "{{ device_attr(repeat.item, 'name') }}"
+                # Een scène op een Zigbee-groep is een broadcast (remove + add).
+                # Te snel achter elkaar en de coordinator geeft BUSY.
+                is_groep: "{{ device_attr(repeat.item, 'model') == 'Group' }}"
                 lamp_entity: >-
                   {{ device_entities(repeat.item) | select('match', 'light\.') | first | default('') }}
                 ondersteunt_kleurtemperatuur: >-
                   {{ 'color_temp' in (state_attr(lamp_entity, 'supported_color_modes') or []) }}
+                # De scènes die dit device moet hebben.
+                gewenst: >-
+                  {{ scenes | selectattr('ook_zonder_kleurtemperatuur')
+                     | list if not ondersteunt_kleurtemperatuur else scenes }}
+                # De scène-ID's die het device nu heeft, uit de scène-entiteiten
+                # die Zigbee2MQTT aanmaakt: scene.<device>_<ID>_<naam>.
+                bestaand: >-
+                  {% set prefix = 'scene.' ~ (device_naam | slugify) ~ '_' %}
+                  {% set ns = namespace(ids=[]) %}
+                  {% for entity in device_entities(repeat.item)
+                     if entity.startswith(prefix) %}
+                    {% set id = entity[prefix | length:].split('_')[0] %}
+                    {% if id | int(-1) >= 0 %}
+                      {% set ns.ids = ns.ids + [id | int] %}
+                    {% endif %}
+                  {% endfor %}
+                  {{ ns.ids | unique | list }}
+                commandos: >-
+                  {% set gewenst_ids = gewenst | map(attribute='ID') | list %}
+                  {% set ns = namespace(cmds=[]) %}
+                  {% for scene in gewenst %}
+                    {% set add = {'ID': scene.ID, 'name': scene.name,
+                                  'brightness': scene.brightness,
+                                  'state': 'ON', 'transition': 1} %}
+                    {% if ondersteunt_kleurtemperatuur %}
+                      {% set add = dict(add, color_temp=scene.color_temp) %}
+                    {% endif %}
+                    {% set ns.cmds = ns.cmds + [{'scene_add': add}] %}
+                  {% endfor %}
+                  {% for id in bestaand if id not in gewenst_ids %}
+                    {% set ns.cmds = ns.cmds + [{'scene_remove': id}] %}
+                  {% endfor %}
+                  {{ ns.cmds }}
             - repeat:
-                for_each: "{{ scenes }}"
+                for_each: "{{ commandos }}"
                 sequence:
                   - action: mqtt.publish
                     data:
                       topic: "zigbee2mqtt/{{ device_naam }}/set"
-                      payload: >-
-                        {% set scene = repeat.item %}
-                        {% if ondersteunt_kleurtemperatuur %}
-                          {{ {'scene_add': {'ID': scene.ID, 'name': scene.name, 'brightness': scene.brightness, 'color_temp': scene.color_temp, 'state': 'ON', 'transition': 1}} | to_json }}
-                        {% elif scene.ook_zonder_kleurtemperatuur %}
-                          {{ {'scene_add': {'ID': scene.ID, 'name': scene.name, 'brightness': scene.brightness, 'state': 'ON', 'transition': 1}} | to_json }}
-                        {% else %}
-                          {{ {'scene_remove': scene.ID} | to_json }}
-                        {% endif %}
+                      payload: "{{ repeat.item | to_json }}"
                   - delay:
-                      milliseconds: 500
+                      milliseconds: "{{ 4000 if is_groep else 500 }}"
