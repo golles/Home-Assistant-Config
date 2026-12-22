@@ -1,0 +1,80 @@
+script:
+  standaard_scenes_toevoegen:
+    alias: Standaard scènes toevoegen (label)
+    description: >
+      Zet de standaard scènes als Zigbee-scène op elk device met het label
+      "Standaard scenes". Lampen zonder kleurtemperatuur krijgen alleen de
+      scènes die alleen helderheid gebruiken; overige scènes worden daar
+      verwijderd. Opnieuw draaien overschrijft dezelfde ID's.
+    icon: mdi:palette
+    mode: single
+    variables:
+      label: standaard_scenes
+      scenes:
+        - ID: 1
+          name: Helder
+          brightness: 254
+          color_temp: 370
+          ook_zonder_kleurtemperatuur: true
+        - ID: 2
+          name: Gedimd
+          brightness: 76
+          color_temp: 370
+          ook_zonder_kleurtemperatuur: true
+        - ID: 3
+          name: Nachtlampje
+          brightness: 1
+          color_temp: 500
+          ook_zonder_kleurtemperatuur: true
+        - ID: 4
+          name: Rust
+          brightness: 89
+          color_temp: 500
+          ook_zonder_kleurtemperatuur: false
+        - ID: 5
+          name: Ontspannen
+          brightness: 144
+          color_temp: 447
+          ook_zonder_kleurtemperatuur: false
+        - ID: 6
+          name: Lezen
+          brightness: 254
+          color_temp: 346
+          ook_zonder_kleurtemperatuur: false
+        - ID: 7
+          name: Concentreren
+          brightness: 254
+          color_temp: 233
+          ook_zonder_kleurtemperatuur: false
+        - ID: 8
+          name: Energie
+          brightness: 254
+          color_temp: 156
+          ook_zonder_kleurtemperatuur: false
+    sequence:
+      - repeat:
+          for_each: "{{ label_devices(label) }}"
+          sequence:
+            - variables:
+                device_naam: "{{ device_attr(repeat.item, 'name') }}"
+                lamp_entity: >-
+                  {{ device_entities(repeat.item) | select('match', 'light\.') | first | default('') }}
+                ondersteunt_kleurtemperatuur: >-
+                  {{ 'color_temp' in (state_attr(lamp_entity, 'supported_color_modes') or []) }}
+            - repeat:
+                for_each: "{{ scenes }}"
+                sequence:
+                  - action: mqtt.publish
+                    data:
+                      topic: "zigbee2mqtt/{{ device_naam }}/set"
+                      payload: >-
+                        {% set scene = repeat.item %}
+                        {% if ondersteunt_kleurtemperatuur %}
+                          {{ {'scene_add': {'ID': scene.ID, 'name': scene.name, 'brightness': scene.brightness, 'color_temp': scene.color_temp, 'state': 'ON', 'transition': 1}} | to_json }}
+                        {% elif scene.ook_zonder_kleurtemperatuur %}
+                          {{ {'scene_add': {'ID': scene.ID, 'name': scene.name, 'brightness': scene.brightness, 'state': 'ON', 'transition': 1}} | to_json }}
+                        {% else %}
+                          {{ {'scene_remove': scene.ID} | to_json }}
+                        {% endif %}
+                  - delay:
+                      milliseconds: 500
