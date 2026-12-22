@@ -1,5 +1,5 @@
 external
-www/media/ha-bambulab
+media/
 
 
 # Created by https://www.toptal.com/developers/gitignore/api/osx,linux,git,visualstudiocode,homeassistant
