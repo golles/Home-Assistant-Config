@@ -13,6 +13,7 @@ homekit:
       - light.toilet
       - light.toilet_boven
       - light.tv_lamp
+      - light.eettafel
       # Overig
       - switch.adguard_home_primary_bescherming
   entity_config:
