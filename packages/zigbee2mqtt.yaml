@@ -1,15 +1,21 @@
 script:
-  standaard_scenes_toevoegen:
-    alias: Standaard scènes toevoegen (label)
+  zigbee_lampen_instellen:
+    alias: Zigbee-lampen instellen
     description: >
-      Zet de standaard scènes als Zigbee-scène op elk device met het label
-      "Standaard scenes". Lampen zonder kleurtemperatuur krijgen alleen de
-      scènes die alleen helderheid gebruiken. Scènes die een device heeft maar
-      die er niet (meer) horen, worden verwijderd; alleen scènes die echt
-      bestaan, dus zonder NOT_FOUND-fouten. Opnieuw draaien geeft hetzelfde
-      resultaat. Groepen gaan langzaam (4 seconden per commando) om
-      BUSY-fouten te voorkomen.
-    icon: mdi:palette
+      Zet alle Zigbee-lampen goed. Opnieuw draaien geeft hetzelfde resultaat,
+      dus draai het na het toevoegen van een nieuwe lamp.
+
+      1. Opstartgedrag: alle Zigbee2MQTT-lampen (geen groepen) krijgen
+      power-on behavior "previous" en, als ze kleurtemperatuur hebben, color
+      temp startup "previous": na stroomuitval komen ze terug zoals ze waren.
+
+      2. Standaard scènes: elk device met het label "Standaard scenes" krijgt
+      de standaard scènes als Zigbee-scène. Lampen zonder kleurtemperatuur
+      krijgen alleen de scènes die alleen helderheid gebruiken. Scènes die een
+      device heeft maar die er niet (meer) horen, worden verwijderd; alleen
+      scènes die echt bestaan, dus zonder NOT_FOUND-fouten. Groepen gaan
+      langzaam (4 seconden per commando) om BUSY-fouten te voorkomen.
+    icon: mdi:lightbulb-auto
     mode: single
     variables:
       label: standaard_scenes
@@ -55,6 +61,36 @@ script:
           color_temp: 156
           ook_zonder_kleurtemperatuur: false
     sequence:
+      # Opstartgedrag per lamp. Rechtstreeks naar de lampen en niet naar de
+      # groep: een groep is een broadcast en daar komen BUSY-fouten van.
+      - repeat:
+          # Alleen echte Zigbee2MQTT-apparaten (identifier zigbee2mqtt_0x<ieee>),
+          # dus geen groepen en geen andere MQTT-lampen.
+          for_each: >-
+            {% set ns = namespace(devices=[]) %}
+            {% for device in integration_entities('mqtt')
+               | select('match', 'light\.') | map('device_id')
+               | reject('none') | unique
+               if "'zigbee2mqtt_0x" in device_attr(device, 'identifiers') | string %}
+              {% set ns.devices = ns.devices + [device] %}
+            {% endfor %}
+            {{ ns.devices }}
+          sequence:
+            - variables:
+                lamp_entity: >-
+                  {{ device_entities(repeat.item) | select('match', 'light\.') | first }}
+                instellingen: >-
+                  {% set data = {'power_on_behavior': 'previous'} %}
+                  {% if 'color_temp' in (state_attr(lamp_entity, 'supported_color_modes') or []) %}
+                    {% set data = dict(data, color_temp_startup=65535) %}
+                  {% endif %}
+                  {{ data }}
+            - action: mqtt.publish
+              data:
+                topic: "zigbee2mqtt/{{ device_attr(repeat.item, 'name') }}/set"
+                payload: "{{ instellingen | to_json }}"
+            - delay:
+                milliseconds: 500
       - repeat:
           for_each: "{{ label_devices(label) }}"
           sequence:
