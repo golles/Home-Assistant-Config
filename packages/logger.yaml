@@ -1,2 +1,15 @@
 logger:
   default: warning
+  # Debug logging for my own integrations, each with the library it uses.
+  # Uncomment "logs" and the lines of the integration that needs debugging.
+  # logs:
+  #   custom_components.kamstrup_403: debug
+  #
+  #   custom_components.knmi: debug
+  #   weerlive: debug
+  #
+  #   custom_components.ori: debug
+  #   aquatlantis_ori: debug
+  #
+  #   custom_components.tomtom_travel_time: debug
+  #   tomtom_apis: debug
