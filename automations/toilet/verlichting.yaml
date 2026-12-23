@@ -1,5 +1,5 @@
 - id: 01bcf34c-38d2-44b2-af08-bd7fe7f90e59
-  alias: Toilet schakelaar - licht togglen
+  alias: "Toilet schakelaar: licht togglen"
   description: >
     Hue wall switch module (drukknop, device_mode single_push_button).
     Een druk op de knop zet het toiletlicht aan of uit.
@@ -8,14 +8,13 @@
     - trigger: mqtt
       topic: zigbee2mqtt/Toilet schakelaar/action
       payload: left_press
-  conditions: []
   actions:
     - action: light.toggle
       target:
         entity_id: light.toilet
 
 - id: toilet_light_auto
-  alias: Toiletlamp automatisch aan/uit door aanwezigheid
+  alias: "Toilet beweging: licht bij beweging"
   description: >
     Aqara bewegingssensor (P1) op het toilet. Bij beweging en minder dan 100
     lux gaat het licht aan: overdag Helder, 's nachts Ontspannen. Na 3 minuten

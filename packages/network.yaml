@@ -1,6 +1,9 @@
 automation:
   - id: notification_ip_changed
-    alias: "Notificatie: Externe IP veranderd"
+    alias: "Notificatie: externe IP veranderd"
+    description: >
+      Stuurt een melding naar Discord als het externe IP-adres verandert, zodat
+      de DDNS-update gecontroleerd kan worden.
     mode: single
     triggers:
       - trigger: state

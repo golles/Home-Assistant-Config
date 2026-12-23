@@ -1,5 +1,5 @@
 - id: 755a1867-7219-42af-8098-0115fe429251
-  alias: Eettafel schakelaar - knoppen en draaiknop
+  alias: "Eettafel schakelaar: knoppen en draaiknop"
   description: >
     Hue Tap dial switch. Knop 1, 3 en 4 zetten de eettafel op 1, 15 en 50%,
     knop 2 zet hem uit, de draaiknop dimt alle lampen van de eettafel.
