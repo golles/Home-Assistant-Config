@@ -18,12 +18,12 @@ If you find anything useful here, please star this repo.
 I've set up my configuration with the [packages](https://www.home-assistant.io/docs/configuration/packages/) approach. The reason for this is, that I like to keep related configurations (sensors, automation's, scripts, etc) together in a single file, a package.
 These [packages](packages) are usually built-in integrations or custom_components.
 
-I've tried to use English naming patterns as much as possible, however, anything that is user-facing is in Dutch. Anything that refers to a place (eg. a room) is also in Dutch.
+Everything a developer reads is in English: ids, variables, comments and blueprints. Anything that is user-facing in my home is in Dutch: aliases, descriptions and notifications. Anything that refers to a place (eg. a room) is also in Dutch.
 
 ### Automation's and scripts
 
 Automation's that belong to a package live in that [package](packages), the others are in the [automations](automations) folder. This folder is structured on a per-room basis.
-Some general scripts are in the [scripts](scripts.yaml) file.
+Logic that is used more than once lives in a [blueprint](blueprints).
 
 ### Custom components
 

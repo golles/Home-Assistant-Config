@@ -19,53 +19,55 @@ script:
     mode: single
     variables:
       label: standaard_scenes
+      # brightness_only marks the scenes that still make sense on a light
+      # without colour temperature.
       scenes:
         - ID: 1
           name: Helder
           brightness: 254
           color_temp: 370
-          ook_zonder_kleurtemperatuur: true
+          brightness_only: true
         - ID: 2
           name: Gedimd
           brightness: 76
           color_temp: 370
-          ook_zonder_kleurtemperatuur: true
+          brightness_only: true
         - ID: 3
           name: Nachtlampje
           brightness: 1
           color_temp: 500
-          ook_zonder_kleurtemperatuur: true
+          brightness_only: true
         - ID: 4
           name: Rust
           brightness: 89
           color_temp: 500
-          ook_zonder_kleurtemperatuur: false
+          brightness_only: false
         - ID: 5
           name: Ontspannen
           brightness: 144
           color_temp: 447
-          ook_zonder_kleurtemperatuur: false
+          brightness_only: false
         - ID: 6
           name: Lezen
           brightness: 254
           color_temp: 346
-          ook_zonder_kleurtemperatuur: false
+          brightness_only: false
         - ID: 7
           name: Concentreren
           brightness: 254
           color_temp: 233
-          ook_zonder_kleurtemperatuur: false
+          brightness_only: false
         - ID: 8
           name: Energie
           brightness: 254
           color_temp: 156
-          ook_zonder_kleurtemperatuur: false
+          brightness_only: false
     sequence:
-      # Opstartgedrag per lamp. Rechtstreeks naar de lampen en niet naar de
-      # groep: een groep is een broadcast en daar komen BUSY-fouten van.
+      # Power-on behaviour goes to every light directly and not to the group:
+      # a group command is a broadcast, and those cause BUSY errors.
       - repeat:
-          # Alleen echte Zigbee2MQTT-apparaten (identifier zigbee2mqtt_0x<ieee>),
-          # dus geen groepen en geen andere MQTT-lampen.
+          # Only real Zigbee2MQTT devices (identifier zigbee2mqtt_0x<ieee>),
+          # so no groups and no other MQTT lights.
           for_each: >-
             {% set ns = namespace(devices=[]) %}
             {% for device in integration_entities('mqtt')
@@ -77,40 +79,41 @@ script:
             {{ ns.devices }}
           sequence:
             - variables:
-                lamp_entity: >-
+                light_entity: >-
                   {{ device_entities(repeat.item) | select('match', 'light\.') | first }}
-                instellingen: >-
+                # 65535 is the Zigbee value for "previous".
+                settings: >-
                   {% set data = {'power_on_behavior': 'previous'} %}
-                  {% if 'color_temp' in (state_attr(lamp_entity, 'supported_color_modes') or []) %}
+                  {% if 'color_temp' in (state_attr(light_entity, 'supported_color_modes') or []) %}
                     {% set data = dict(data, color_temp_startup=65535) %}
                   {% endif %}
                   {{ data }}
             - action: mqtt.publish
               data:
                 topic: "zigbee2mqtt/{{ device_attr(repeat.item, 'name') }}/set"
-                payload: "{{ instellingen | to_json }}"
+                payload: "{{ settings | to_json }}"
             - delay:
                 milliseconds: 500
       - repeat:
           for_each: "{{ label_devices(label) }}"
           sequence:
             - variables:
-                device_naam: "{{ device_attr(repeat.item, 'name') }}"
-                # Een scène op een Zigbee-groep is een broadcast (remove + add).
-                # Te snel achter elkaar en de coordinator geeft BUSY.
-                is_groep: "{{ device_attr(repeat.item, 'model') == 'Group' }}"
-                lamp_entity: >-
+                device_name: "{{ device_attr(repeat.item, 'name') }}"
+                # A scene on a Zigbee group is a broadcast (remove + add). Sent
+                # too quickly after each other, the coordinator answers BUSY.
+                is_group: "{{ device_attr(repeat.item, 'model') == 'Group' }}"
+                light_entity: >-
                   {{ device_entities(repeat.item) | select('match', 'light\.') | first | default('') }}
-                ondersteunt_kleurtemperatuur: >-
-                  {{ 'color_temp' in (state_attr(lamp_entity, 'supported_color_modes') or []) }}
-                # De scènes die dit device moet hebben.
-                gewenst: >-
-                  {{ scenes | selectattr('ook_zonder_kleurtemperatuur')
-                     | list if not ondersteunt_kleurtemperatuur else scenes }}
-                # De scène-ID's die het device nu heeft, uit de scène-entiteiten
-                # die Zigbee2MQTT aanmaakt: scene.<device>_<ID>_<naam>.
-                bestaand: >-
-                  {% set prefix = 'scene.' ~ (device_naam | slugify) ~ '_' %}
+                supports_color_temp: >-
+                  {{ 'color_temp' in (state_attr(light_entity, 'supported_color_modes') or []) }}
+                # The scenes this device should have.
+                wanted: >-
+                  {{ scenes | selectattr('brightness_only')
+                     | list if not supports_color_temp else scenes }}
+                # The scene IDs the device has now, read from the scene entities
+                # Zigbee2MQTT creates: scene.<device>_<ID>_<name>.
+                existing: >-
+                  {% set prefix = 'scene.' ~ (device_name | slugify) ~ '_' %}
                   {% set ns = namespace(ids=[]) %}
                   {% for entity in device_entities(repeat.item)
                      if entity.startswith(prefix) %}
@@ -120,28 +123,28 @@ script:
                     {% endif %}
                   {% endfor %}
                   {{ ns.ids | unique | list }}
-                commandos: >-
-                  {% set gewenst_ids = gewenst | map(attribute='ID') | list %}
+                commands: >-
+                  {% set wanted_ids = wanted | map(attribute='ID') | list %}
                   {% set ns = namespace(cmds=[]) %}
-                  {% for scene in gewenst %}
+                  {% for scene in wanted %}
                     {% set add = {'ID': scene.ID, 'name': scene.name,
                                   'brightness': scene.brightness,
                                   'state': 'ON', 'transition': 1} %}
-                    {% if ondersteunt_kleurtemperatuur %}
+                    {% if supports_color_temp %}
                       {% set add = dict(add, color_temp=scene.color_temp) %}
                     {% endif %}
                     {% set ns.cmds = ns.cmds + [{'scene_add': add}] %}
                   {% endfor %}
-                  {% for id in bestaand if id not in gewenst_ids %}
+                  {% for id in existing if id not in wanted_ids %}
                     {% set ns.cmds = ns.cmds + [{'scene_remove': id}] %}
                   {% endfor %}
                   {{ ns.cmds }}
             - repeat:
-                for_each: "{{ commandos }}"
+                for_each: "{{ commands }}"
                 sequence:
                   - action: mqtt.publish
                     data:
-                      topic: "zigbee2mqtt/{{ device_naam }}/set"
+                      topic: "zigbee2mqtt/{{ device_name }}/set"
                       payload: "{{ repeat.item | to_json }}"
                   - delay:
-                      milliseconds: "{{ 4000 if is_groep else 500 }}"
+                      milliseconds: "{{ 4000 if is_group else 500 }}"

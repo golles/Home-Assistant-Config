@@ -15,8 +15,8 @@ automation:
           - unknown
           - unavailable
     conditions:
-      # Geen melding als de sensor (opnieuw) wordt aangemaakt, bijvoorbeeld na
-      # het herladen van de integratie: dan is to_state het laatste, oude bericht.
+      # When the sensor is created again, for example after reloading the
+      # integration, to_state is the last, old message and not a new one.
       - condition: template
         value_template: "{{ trigger.from_state is not none }}"
     variables:
@@ -24,17 +24,17 @@ automation:
         {{ trigger.to_state.attributes.discipline | default('', true) | lower }}
       latitude: "{{ trigger.to_state.attributes.latitude }}"
       longitude: "{{ trigger.to_state.attributes.longitude }}"
-      # Icoon en Discord-kleur per discipline.
-      soort: >-
+      kind: >-
         {% if "ambulance" in discipline %}ambulance
         {%- elif "brandweer" in discipline %}brandweer
         {%- elif "politie" in discipline %}politie
-        {%- else %}overig
+        {%- else %}other
         {%- endif %}
-      icoon: >-
-        {{ {"ambulance": "🚑", "brandweer": "🚒", "politie": "🚓"}.get(soort, "🚨") }}
-      kleur: >-
-        {{ {"ambulance": 16776960, "brandweer": 15158332, "politie": 3447003}.get(soort, 9807270) }}
+      icon: >-
+        {{ {"ambulance": "🚑", "brandweer": "🚒", "politie": "🚓"}.get(kind, "🚨") }}
+      # Discord embed colours as decimal RGB; grey for an unknown discipline.
+      color: >-
+        {{ {"ambulance": 16776960, "brandweer": 15158332, "politie": 3447003}.get(kind, 9807270) }}
     actions:
       - alias: Send the notification
         action: notify.discord
@@ -43,8 +43,8 @@ automation:
           target: !secret discord_p2000
           data:
             embed:
-              color: "{{ kleur }}"
-              title: "{{ icoon }} P2000 melding"
+              color: "{{ color }}"
+              title: "{{ icon }} P2000 melding"
               description: >-
                 {{ trigger.to_state.state }}
                 {%- if latitude not in [none, 'None', ''] %}

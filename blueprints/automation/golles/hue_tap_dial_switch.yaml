@@ -1,16 +1,16 @@
 blueprint:
   name: Hue Tap dial switch (Zigbee2MQTT)
   description: >
-    Vier knoppen en een draaiknop van een Hue Tap dial switch via
-    Zigbee2MQTT. Per knop kies je zelf de acties. De draaiknop dimt een lamp
-    of groep: hoe verder en sneller je draait, hoe groter de stap. Draaien
-    zet de lamp nooit uit en zet hem aan als je naar rechts draait.
+    Four buttons and a dial of a Hue Tap dial switch through Zigbee2MQTT. Every
+    button gets its own actions. The dial dims a light or group: the further
+    and faster you turn, the bigger the step. Turning never turns the light
+    off, and turns it on when you turn to the right.
   domain: automation
   author: golles
   input:
     device_name:
-      name: Naam in Zigbee2MQTT
-      description: De friendly name van de schakelaar, bijvoorbeeld "Slaapkamer schakelaar".
+      name: Name in Zigbee2MQTT
+      description: The friendly name of the switch, for example "Slaapkamer schakelaar".
       selector:
         text:
     base_topic:
@@ -20,51 +20,51 @@ blueprint:
         text:
 
     buttons:
-      name: Knoppen
+      name: Buttons
       icon: mdi:gesture-tap-button
       input:
         button_1:
-          name: Knop 1
+          name: Button 1
           default: []
           selector:
             action:
         button_2:
-          name: Knop 2
+          name: Button 2
           default: []
           selector:
             action:
         button_3:
-          name: Knop 3
+          name: Button 3
           default: []
           selector:
             action:
         button_4:
-          name: Knop 4
+          name: Button 4
           default: []
           selector:
             action:
 
     dial:
-      name: Draaiknop
+      name: Dial
       icon: mdi:knob
       input:
         dial_light:
-          name: Lamp of groep
+          name: Light or group
           description: >
-            Hiervan wordt de huidige helderheid gelezen. Laat leeg om de
-            draaiknop niets te laten doen.
+            The current brightness is read from this light. Leave empty to let
+            the dial do nothing.
           default: ""
           selector:
             entity:
               filter:
                 domain: light
         dial_lights:
-          name: Losse lampen (optioneel)
+          name: Individual lights (optional)
           description: >
-            Stuur het dimmen naar deze losse lampen in plaats van naar de lamp
-            of groep hierboven. Gebruik dit voor een Zigbee-groep:
-            groepscommando's zijn broadcasts en bij snel draaien weigert de
-            coordinator die (BUSY).
+            Send the dimming to these individual lights instead of to the light
+            or group above. Use this for a Zigbee group: group commands are
+            broadcasts, and the coordinator refuses them (BUSY) when you turn
+            fast.
           default: []
           selector:
             entity:
@@ -72,7 +72,7 @@ blueprint:
               filter:
                 domain: light
         dial_transition:
-          name: Overgang
+          name: Transition
           default: 0.4
           selector:
             number:
@@ -89,7 +89,7 @@ trigger_variables:
   base_topic: !input base_topic
 
 triggers:
-  # Hoofdtopic in plaats van /action: alleen hier zit action_step_size bij.
+  # The main topic instead of /action: only this payload has action_step_size.
   - trigger: mqtt
     topic: "{{ base_topic }}/{{ device_name }}"
 
@@ -118,8 +118,9 @@ actions:
       - conditions: "{{ action == 'button_4_press' }}"
         sequence: !input button_4
 
-      # action_step_size (0-255) groeit mee met hoe ver/snel je draait.
-      # Nooit lager dan 1, zodat draaien de lamp niet uitzet.
+      # action_step_size (0-255) grows with how far and fast the dial turns.
+      # The brightness never drops below 1, so turning cannot turn the light
+      # off.
       - conditions: >-
           {{ dial_light != ''
              and (action == 'brightness_step_up' or is_state(dial_light, 'on')) }}
