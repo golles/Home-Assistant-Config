@@ -1,0 +1,130 @@
+- id: b696c8db-53c5-469e-b3cf-b6d93a04e4b5
+  alias: "Stofzuiger: werkdag vragen waar schoongemaakt moet worden"
+  description: >
+    Stuurt elke werkdag om 10:30 een melding naar Myrne, als ze thuis is en de
+    stofzuiger in het dock staat. In de melding kiest ze waar de stofzuiger
+    moet zuigen en dweilen: de keuken, de keuken en eetkamer, of de hele
+    verdieping. Met Overslaan gebeurt er die dag niets. Komt er binnen twee uur
+    geen antwoord, dan verdwijnt de melding en gebeurt er ook niets.
+  mode: single
+  triggers:
+    - trigger: time
+      at: "10:00:00"
+      weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+  conditions:
+    - condition: state
+      entity_id: person.myrne
+      state: home
+    - condition: state
+      entity_id: vacuum.l50s_pro_ultra
+      state: docked
+  actions:
+    - variables:
+        action_keuken: "{{ 'KEUKEN_' ~ context.id }}"
+        action_keuken_eetkamer: "{{ 'KEUKEN_EETKAMER_' ~ context.id }}"
+        action_verdieping: "{{ 'VERDIEPING_' ~ context.id }}"
+        action_overslaan: "{{ 'OVERSLAAN_' ~ context.id }}"
+        tag: "stofzuiger_{{ context.id }}"
+
+    - alias: Vraag Myrne waar er schoongemaakt moet worden
+      action: notify.mobile_app_myrne_haar_iphone
+      data:
+        title: 🧹 Stofzuiger
+        message: Waar moet er vandaag gezogen en gedweild worden?
+        data:
+          tag: "{{ tag }}"
+          actions:
+            - action: "{{ action_keuken }}"
+              title: Keuken
+            - action: "{{ action_keuken_eetkamer }}"
+              title: Keuken en eetkamer
+            - action: "{{ action_verdieping }}"
+              title: Hele verdieping
+            - action: "{{ action_overslaan }}"
+              title: Overslaan
+              destructive: true
+
+    - alias: Wacht op het antwoord
+      wait_for_trigger:
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: "{{ action_keuken }}"
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: "{{ action_keuken_eetkamer }}"
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: "{{ action_verdieping }}"
+        - trigger: event
+          event_type: mobile_app_notification_action
+          event_data:
+            action: "{{ action_overslaan }}"
+      timeout: "02:00:00"
+      continue_on_timeout: true
+
+    - if:
+        - condition: template
+          value_template: "{{ wait.trigger is none }}"
+      then:
+        - alias: Geen antwoord, haal de melding weg
+          action: notify.mobile_app_myrne_haar_iphone
+          data:
+            message: clear_notification
+            data:
+              tag: "{{ tag }}"
+        - stop: Geen antwoord binnen twee uur
+
+    - if:
+        - condition: template
+          value_template: >
+            {{ wait.trigger.event.data.action == action_overslaan }}
+      then:
+        - stop: Overgeslagen
+
+    - alias: Eerst zuigen, daarna dweilen
+      action: select.select_option
+      target:
+        entity_id: select.l50s_pro_ultra_cleaning_mode
+      data:
+        option: mopping_after_sweeping
+
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: >
+                {{ wait.trigger.event.data.action == action_keuken }}
+          sequence:
+            - alias: Keuken
+              action: dreame_vacuum.vacuum_clean_segment
+              target:
+                entity_id: vacuum.l50s_pro_ultra
+              data:
+                segments: [5]
+        - conditions:
+            - condition: template
+              value_template: >
+                {{ wait.trigger.event.data.action == action_keuken_eetkamer }}
+          sequence:
+            - alias: Keuken en eetkamer
+              action: dreame_vacuum.vacuum_clean_segment
+              target:
+                entity_id: vacuum.l50s_pro_ultra
+              data:
+                segments: [5, 3]
+        - conditions:
+            - condition: template
+              value_template: >
+                {{ wait.trigger.event.data.action == action_verdieping }}
+          sequence:
+            - alias: Hele verdieping
+              action: vacuum.start
+              target:
+                entity_id: vacuum.l50s_pro_ultra
