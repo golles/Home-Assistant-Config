@@ -15,6 +15,13 @@ automation:
             | first
             | default("none")
         }}
+      image: >-
+        {{
+          {
+            "sensor.afvalbeheer_omrin_gft": "gft.jpg",
+            "sensor.afvalbeheer_omrin_restafval": "rest.jpg"
+          }.get(entity)
+        }}
     triggers:
       - trigger: time
         at: "19:30:00"
@@ -29,7 +36,14 @@ automation:
           message: ""
           target: !secret discord_afval
           data:
+            # Discord cannot reach /local/ and rejects the inline SVG in
+            # entity_picture, so the image is sent along as an attachment.
+            images: >-
+              {{ ["/config/www/afval/" ~ image] if image else [] }}
             embed:
               title: 🗑️ Afval
               description: |
-                Morgen wordt de **{{ state_attr(entity, "friendly_name") | upper }}** container geleegd.
+                Morgen wordt de **{{ state_attr(entity, "friendly_name") | replace("Afvalbeheer Omrin ", "") | upper }}** container geleegd.
+              thumbnail:
+                url: >-
+                  {{ "attachment://" ~ image if image else none }}
