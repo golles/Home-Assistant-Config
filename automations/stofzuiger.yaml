@@ -1,7 +1,7 @@
 - id: b696c8db-53c5-469e-b3cf-b6d93a04e4b5
   alias: "Stofzuiger: werkdag vragen waar schoongemaakt moet worden"
   description: >
-    Stuurt elke werkdag om 10:30 een melding naar Myrne, als ze thuis is en de
+    Stuurt elke werkdag om 10:00 een melding naar Myrne, als ze thuis is en de
     stofzuiger in het dock staat. In de melding kiest ze waar de stofzuiger
     moet zuigen en dweilen: de keuken, de keuken en eetkamer, of de hele
     verdieping. Met Overslaan gebeurt er die dag niets. Komt er binnen twee uur
