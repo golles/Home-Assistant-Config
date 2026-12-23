@@ -15,10 +15,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
-      - name: Run prettier
-        uses: creyD/prettier_action@v4.6
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
         with:
-          prettier_options: --check .
+          node-version: 22
+          cache: npm
+
+      # The Prettier version comes from package-lock.json, so CI formats
+      # exactly like the dev container.
+      - name: Install Prettier
+        run: npm ci
+
+      - name: Run prettier
+        run: npx prettier --check .
 
       - name: Run yamllint
         uses: frenck/action-yamllint@v1.5.0

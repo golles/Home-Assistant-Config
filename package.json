@@ -1,0 +1,8 @@
+{
+  "name": "home-assistant-config",
+  "description": "Development tooling for the Home Assistant configuration",
+  "private": true,
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

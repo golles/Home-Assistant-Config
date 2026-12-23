@@ -1,5 +1,6 @@
 ignore: |
   custom_components/*
+  node_modules/*
   themes/*
   www/*
 

@@ -4,12 +4,12 @@
     {
       "label": "Run prettier",
       "type": "shell",
-      "command": "prettier --check ."
+      "command": "npx prettier --check ."
     },
     {
       "label": "Run prettier:fix",
       "type": "shell",
-      "command": "prettier --write ."
+      "command": "npx prettier --write ."
     },
     {
       "label": "Run yamllint",

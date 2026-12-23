@@ -5,6 +5,9 @@ media/
 themes/
 www/
 
+# Development tooling
+node_modules/
+
 
 # Created by https://www.toptal.com/developers/gitignore/api/osx,linux,git,visualstudiocode,homeassistant
 # Edit at https://www.toptal.com/developers/gitignore?templates=osx,linux,git,visualstudiocode,homeassistant
