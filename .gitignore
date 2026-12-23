@@ -1,6 +1,10 @@
 external
 media/
 
+# Installed through the marketplace on the live instance
+themes/
+www/
+
 
 # Created by https://www.toptal.com/developers/gitignore/api/osx,linux,git,visualstudiocode,homeassistant
 # Edit at https://www.toptal.com/developers/gitignore?templates=osx,linux,git,visualstudiocode,homeassistant
