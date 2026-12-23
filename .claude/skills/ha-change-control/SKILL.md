@@ -37,4 +37,4 @@ Stop and tell the user when either shows a work identity. Do not commit with it 
 
 ## Dependencies
 
-Renovate updates GitHub Actions, the dev container and Prettier, and merges minor and patch updates automatically when CI is green. Actions are pinned to a commit digest.
+Renovate updates GitHub Actions, the dev container and Prettier, and merges minor and patch updates automatically when CI is green. Actions are pinned to a version tag, not to a commit digest: a full version or only the major when that is enough.
