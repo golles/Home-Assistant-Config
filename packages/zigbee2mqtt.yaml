@@ -6,8 +6,9 @@ script:
       dus draai het na het toevoegen van een nieuwe lamp.
 
       1. Opstartgedrag: alle Zigbee2MQTT-lampen (geen groepen) krijgen
-      power-on behavior "previous" en, als ze kleurtemperatuur hebben, color
-      temp startup "previous": na stroomuitval komen ze terug zoals ze waren.
+      power-on behavior, helderheid (current level startup) en, als ze
+      kleurtemperatuur hebben, color temp startup op "previous": na
+      stroomuitval komen ze terug zoals ze waren.
 
       2. Standaard scènes: elk device met het label "Standaard scenes" krijgt
       de standaard scènes als Zigbee-scène. Lampen zonder kleurtemperatuur
@@ -83,7 +84,8 @@ script:
                   {{ device_entities(repeat.item) | select('match', 'light\.') | first }}
                 # 65535 is the Zigbee value for "previous".
                 settings: >-
-                  {% set data = {'power_on_behavior': 'previous'} %}
+                  {% set data = {'power_on_behavior': 'previous',
+                                 'level_config': {'current_level_startup': 'previous'}} %}
                   {% if 'color_temp' in (state_attr(light_entity, 'supported_color_modes') or []) %}
                     {% set data = dict(data, color_temp_startup=65535) %}
                   {% endif %}
