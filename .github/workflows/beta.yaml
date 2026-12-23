@@ -4,7 +4,12 @@ name: Beta check
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 9 1-7 * 3"
+    # Every Wednesday. Cron cannot express "the first Wednesday of the month":
+    # a day of the month combined with a weekday matches when either is true.
+    - cron: "0 9 * * 3"
+
+permissions:
+  contents: read
 
 jobs:
   beta:

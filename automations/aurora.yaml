@@ -1,5 +1,5 @@
 - id: notification_aurora
-  alias: "Notificatie: Noorderlicht"
+  alias: "Notificatie: noorderlicht"
   description: >
     Stuurt een melding naar Discord als de kans op het noorderlicht boven de
     drempel van de Aurora-integratie komt.

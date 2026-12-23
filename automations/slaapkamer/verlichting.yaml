@@ -1,5 +1,5 @@
 - id: 1279a62b-ef1d-48ce-a580-f59dfda5ee32
-  alias: Kledingkast - licht bij beweging
+  alias: "Kledingkast: licht bij beweging"
   description: >
     Twee Hue bewegingssensoren in de kledingkast. Bij beweging gaat het licht
     aan: overdag Helder, 's nachts Ontspannen. Na 30 seconden zonder beweging
@@ -20,7 +20,7 @@
       dim_duration: 10
 
 - id: cdc62bcb-3b91-4765-a0a1-020f3a32bb21
-  alias: Slaapkamer schakelaar - knoppen en draaiknop
+  alias: "Slaapkamer schakelaar: knoppen en draaiknop"
   description: >
     Hue Tap dial switch. Knop 1 zet de slaapkamer aan (overdag Helder, 's
     nachts Ontspannen) of uit, knop 2 zet alles uit, knop 3 en 4 de
@@ -41,7 +41,7 @@
               data:
                 transition: 2
           else:
-            # Overdag (08:00-00:00) Helder, 's nachts Ontspannen.
+            # Helder during the day (08:00-00:00), Ontspannen at night.
             - action: scene.turn_on
               target:
                 entity_id: >-
@@ -95,7 +95,7 @@
         - light.slaapkamer_west
 
 - id: e9e27d13-221d-4e7a-b650-205c7da4df81
-  alias: Bedlampknopje Sander - bedlamp togglen
+  alias: "Bedlampknopje Sander: bedlamp togglen"
   description: >
     Hue Smart Button. Een korte druk zet het bedlampje van Sander aan
     (Nachtlampje) of uit.
@@ -109,7 +109,6 @@
     - trigger: mqtt
       topic: zigbee2mqtt/Bedlampknopje Sander/action
       payload: "off"
-  conditions: []
   actions:
     - if:
         - condition: state
@@ -127,7 +126,7 @@
             transition: 1
 
 - id: 6b70a1af-e3a5-488e-a36c-5525e2b378d7
-  alias: Bedlampknopje Myrne - bedlamp togglen
+  alias: "Bedlampknopje Myrne: bedlamp togglen"
   description: >
     Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan
     (Nachtlampje) of uit.
@@ -141,7 +140,6 @@
     - trigger: mqtt
       topic: zigbee2mqtt/Bedlampknopje Myrne/action
       payload: "off"
-  conditions: []
   actions:
     - if:
         - condition: state

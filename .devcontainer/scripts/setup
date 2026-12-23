@@ -6,4 +6,5 @@ cd "$(dirname "$0")/../.."
 
 python3 -m pip install homeassistant yamllint
 
-npm install -g prettier
+# Installs the Prettier version from package-lock.json, the same one CI uses.
+npm ci

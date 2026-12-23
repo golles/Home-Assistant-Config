@@ -69,7 +69,11 @@ template:
 
 automation:
   - id: aquarium_monitoring_alert
-    alias: "Notificatie: Aquarium monitoring"
+    alias: "Notificatie: aquarium monitoring"
+    description: >
+      Stuurt een kritieke melding naar Sander als de watertemperatuur te hoog
+      of te laag is, als een stekker van het aquarium lang uit staat of als de
+      verlichting lang niet op automatisch staat.
     mode: parallel
     triggers:
       - trigger: numeric_state
@@ -135,7 +139,10 @@ automation:
               interruption-level: critical
 
   - id: aquarium_airpump_temperature
-    alias: Aquarium luchtpomp bij warmte
+    alias: "Aquarium: luchtpomp bij warmte"
+    description: >
+      Zet elk half uur de luchtpomp aan als het water overdag warmer is dan
+      27 °C, en anders uit.
     mode: single
     triggers:
       - trigger: time_pattern
@@ -158,7 +165,11 @@ automation:
               entity_id: switch.aquarium_luchtpomp_plug
 
   - id: aquarium_buttons
-    alias: Aquarium - Knoppen
+    alias: "Aquarium: knoppen"
+    description: >
+      Hue dimmer switch bij het aquarium. Aan wisselt de verlichting tussen
+      automatisch en fel voor onderhoud, uit schakelt pomp en verwarming,
+      omhoog de luchtpomp en omlaag de skimmer.
     mode: single
     triggers:
       - trigger: mqtt

@@ -4,7 +4,8 @@
 homekit:
   filter:
     include_entities:
-      # Lampen. Van Zigbee-groepen alleen de groep, niet de losse lampen.
+      # Lights. For a Zigbee group only the group is exposed, not its member
+      # lights, so HomeKit does not show every bulb twice.
       - light.bedlamp_myrne
       - light.bedlamp_sander
       - light.kerstboom
@@ -14,7 +15,7 @@ homekit:
       - light.toilet_boven
       - light.tv_lamp
       - light.eettafel
-      # Overig
+      # Other
       - switch.adguard_home_primary_bescherming
   entity_config:
     switch.adguard_home_primary_bescherming:

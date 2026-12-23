@@ -1,6 +1,9 @@
 automation:
   - id: notification_afval
-    alias: "Notificatie: Afval wordt morgen opgehaald"
+    alias: "Notificatie: afval wordt morgen opgehaald"
+    description: >
+      Stuurt om 19:30 een melding naar Discord als er morgen een container
+      wordt geleegd.
     mode: single
     variables:
       entity: >-
@@ -13,15 +16,12 @@ automation:
             | default("none")
         }}
     triggers:
-      trigger: time
-      at: "19:30:00"
+      - trigger: time
+        at: "19:30:00"
     conditions:
       - condition: template
         value_template: >-
           {{ entity != "none" }}
-      # - condition: state
-      #   entity_id: input_boolean.vacation_mode
-      #   state: "off"
     actions:
       - alias: Send the notification
         action: notify.discord
@@ -33,6 +33,3 @@ automation:
               title: 🗑️ Afval
               description: |
                 Morgen wordt de **{{ state_attr(entity, "friendly_name") | upper }}** container geleegd.
-              # thumbnail:
-              #   url: >-
-              #     {{ state_attr(entity, "entity_picture") }}

@@ -1,57 +1,49 @@
-homeassistant:
-  customize:
-    sensor.tango_purmerend:
-      icon: mdi:gas-station
-    sensor.tango_winschoten:
-      icon: mdi:gas-station
-    sensor.tango_hoogezand:
-      icon: mdi:gas-station
-    sensor.freie_tankstelle_husers:
-      icon: mdi:gas-station
-    sensor.avia_rutenbrock:
-      icon: mdi:gas-station
+# A price per litre is a measurement, not a balance: the monetary device class
+# is meant for amounts that add up and would give meaningless statistics here.
 
 scrape:
   - resource: https://www.tango.nl/stations/tango-purmerend
     scan_interval: 3600
     sensor:
       - name: Tango Purmerend
+        icon: mdi:gas-station
         select: "div[data-testid='elStationDetailsProducts'] > div:nth-child(2) dd"
-        unit_of_measurement: €
+        unit_of_measurement: €/L
         value_template: >-
           {{ value.split(" ")[0] }}
-        device_class: monetary
-        state_class: total
+        state_class: measurement
 
   - resource: https://www.tango.nl/stations/tango-winschoten
     scan_interval: 3600
     sensor:
       - name: Tango Winschoten
+        icon: mdi:gas-station
         select: "div[data-testid='elStationDetailsProducts'] > div:nth-child(2) dd"
-        unit_of_measurement: €
+        unit_of_measurement: €/L
         value_template: >-
           {{ value.split(" ")[0] }}
-        device_class: monetary
-        state_class: total
+        state_class: measurement
 
   - resource: https://www.tango.nl/stations/tango-hoogezand-hoofdstraat
     scan_interval: 3600
     sensor:
       - name: Tango Hoogezand
+        icon: mdi:gas-station
         select: "div[data-testid='elStationDetailsProducts'] > div:nth-child(2) dd"
-        unit_of_measurement: €
+        unit_of_measurement: €/L
         value_template: >-
           {{ value.split(" ")[0] }}
-        device_class: monetary
-        state_class: total
+        state_class: measurement
 
 sensor:
+  # The value is none when the station does not list Super (E10), so the
+  # sensor becomes unknown instead of getting a text as numeric state.
   - platform: rest
     name: Freie Tankstelle Hüsers
+    icon: mdi:gas-station
     scan_interval: 3600
-    unit_of_measurement: €
-    device_class: monetary
-    state_class: total
+    unit_of_measurement: €/L
+    state_class: measurement
     resource: https://page-api.auto-motor-und-sport.de/mt/poi-detail/
     method: POST
     headers:
@@ -59,20 +51,20 @@ sensor:
     payload: >-
       { "serviceStationId": "6ca71ccf2", "updateDB": false, "includeServiceImages": false }
     value_template: >-
-      {% set price = namespace(value = "unavailable") %}
-      {% for product in value_json.station.prices %}
-        {% if product["name"] == "Super (E10)" %}
-          {% set price.value = product["price"] %}
-        {% endif %}
-      {% endfor %}
-      {{ price.value }}
+      {{
+        value_json.station.prices
+          | selectattr("name", "eq", "Super (E10)")
+          | map(attribute="price")
+          | first
+          | default(none)
+      }}
 
   - platform: rest
     name: AVIA Rutenbrock
+    icon: mdi:gas-station
     scan_interval: 3600
-    unit_of_measurement: €
-    device_class: monetary
-    state_class: total
+    unit_of_measurement: €/L
+    state_class: measurement
     resource: https://page-api.auto-motor-und-sport.de/mt/poi-detail/
     method: POST
     headers:
@@ -80,10 +72,10 @@ sensor:
     payload: >-
       { "serviceStationId": "dcef7d45", "updateDB": false, "includeServiceImages": false }
     value_template: >-
-      {% set price = namespace(value = "unavailable") %}
-      {% for product in value_json.station.prices %}
-        {% if product["name"] == "Super (E10)" %}
-          {% set price.value = product["price"] %}
-        {% endif %}
-      {% endfor %}
-      {{ price.value }}
+      {{
+        value_json.station.prices
+          | selectattr("name", "eq", "Super (E10)")
+          | map(attribute="price")
+          | first
+          | default(none)
+      }}
