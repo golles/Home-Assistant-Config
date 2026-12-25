@@ -50,3 +50,7 @@ The config check in CI only validates the schema. Entity ids, Zigbee2MQTT friend
 - [ ] The new brightness is calculated from the state of the light in Home Assistant. When turning fast, that state lags behind the commands that were already sent, so steps get lost. Try a relative `brightness_step` per light through `mqtt.publish`, so the lamp does the calculation itself.
 - [ ] Test on the dining table (eight lights) and the bedroom (four lights): turning slow and fast, turning up from off, and turning down to the minimum without the light turning off.
 - [ ] Alternative to evaluate: bind the dial to the group in Zigbee2MQTT, so dimming also works when Home Assistant is down.
+
+## Restored from the old house, to verify
+
+- [ ] `packages/home_modes.yaml`, automation `devices_left_on`: create the label "Uit bij afwezig" (`uit_bij_afwezig`) and give it to the lights, media players and switches that should be reported and turned off. Without labelled entities the automation does nothing. `notify.all_phones` only reaches the devices of Sander: add the phone of Myrne in `packages/notify.yaml`.

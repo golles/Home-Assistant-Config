@@ -1,0 +1,168 @@
+input_boolean:
+  # No "initial": the last state is restored after a restart, so a restart
+  # during a holiday does not end the vacation mode.
+  guest_mode:
+    name: Gastmodus
+    icon: mdi:account-check
+  vacation_mode:
+    name: Vakantiemodus
+    icon: mdi:beach
+
+input_datetime:
+  # Stored in a helper instead of a "for:" on a trigger, because a pending
+  # "for:" is lost when Home Assistant restarts.
+  home_empty_since:
+    name: Huis leeg sinds
+    icon: mdi:home-clock-outline
+    has_date: true
+    has_time: true
+
+template:
+  - binary_sensor:
+      # The one entity automations use for "only when someone is home". Guests
+      # count as someone, so automations never check the guest mode themselves.
+      - name: Iemand thuis
+        unique_id: anyone_home
+        default_entity_id: binary_sensor.anyone_home
+        device_class: occupancy
+        # The state of zone.home is the number of persons that are home.
+        state: >
+          {{ states("zone.home") | int(0) > 0 or is_state("input_boolean.guest_mode", "on") }}
+
+automation:
+  - id: home_empty_since
+    alias: "Vakantiemodus: vertrekmoment onthouden"
+    description: >
+      Legt vast wanneer de laatste bewoner vertrekt, of wanneer de gastmodus
+      uit gaat terwijl er niemand thuis is.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.anyone_home
+        from: "on"
+        to: "off"
+    actions:
+      - alias: Remember when the house became empty
+        action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.home_empty_since
+        data:
+          timestamp: "{{ now().timestamp() }}"
+
+  - id: vacation_mode_auto
+    alias: "Vakantiemodus: automatisch aan en uit"
+    description: >
+      Zet de vakantiemodus aan als er 24 uur niemand thuis is geweest, en uit
+      zodra er iemand thuiskomt of de gastmodus aan gaat.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: 0
+        id: check
+      - trigger: state
+        entity_id: binary_sensor.anyone_home
+        to: "on"
+        id: home
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: home
+            sequence:
+              - alias: Turn off vacation mode
+                action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.vacation_mode
+
+          - conditions:
+              - condition: state
+                entity_id: binary_sensor.anyone_home
+                state: "off"
+              - condition: state
+                entity_id: input_boolean.vacation_mode
+                state: "off"
+              # A helper without a value counts as "just left", so the
+              # vacation mode never turns on because of a missing timestamp.
+              - condition: template
+                value_template: >
+                  {% set empty_since = state_attr("input_datetime.home_empty_since", "timestamp") | float(now().timestamp()) %}
+                  {{ now().timestamp() - empty_since >= 24 * 60 * 60 }}
+            sequence:
+              - alias: Turn on vacation mode
+                action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.vacation_mode
+
+  - id: devices_left_on
+    alias: "Notificatie: apparaten aangelaten"
+    description: >
+      Stuurt een melding naar de telefoons als er vijf minuten niemand thuis is
+      en er nog apparaten met het label "Uit bij afwezig" aan staan. De knop in
+      de melding zet ze uit.
+    # A new departure replaces a notification that is still waiting for an
+    # answer.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.anyone_home
+        from: "on"
+        to: "off"
+        for:
+          minutes: 5
+    variables:
+      # The label decides what counts, so lights that should stay on (the
+      # aquarium) and the members of a Zigbee group are simply not labelled.
+      left_on: >
+        {{ label_entities("uit_bij_afwezig") | expand | selectattr("state", "in", ["on", "playing", "paused"]) | map(attribute="entity_id") | list }}
+    conditions:
+      - condition: template
+        value_template: "{{ left_on | count > 0 }}"
+    actions:
+      - alias: Set up variables for the actions
+        variables:
+          # The context id makes the action unique to this run, so a button of
+          # another notification cannot trigger it.
+          action_all_off: "{{ 'ALL_OFF_' ~ context.id }}"
+          lights: '{{ left_on | select("match", "light\.") | list | count }}'
+          media_players: '{{ left_on | select("match", "media_player\.") | list | count }}'
+
+      - alias: Message everyone
+        action: notify.all_phones
+        data:
+          title: Niemand meer thuis
+          message: >-
+            Dit staat nog aan:
+            {% if lights > 0 %}{{ lights }}💡 {% endif %}
+            {% if media_players > 0 %}{{ media_players }}📺 {% endif %}
+            {% if left_on | count > lights + media_players %}{{ left_on | count - lights - media_players }}🔌{% endif %}
+          data:
+            tag: devices_left_on
+            actions:
+              - action: "{{ action_all_off }}"
+                title: Zet alles uit
+
+      - alias: Wait for the button or for someone to come home
+        wait_for_trigger:
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ action_all_off }}"
+          - trigger: state
+            entity_id: binary_sensor.anyone_home
+            to: "on"
+
+      - if:
+          - condition: template
+            value_template: "{{ wait.trigger.platform == 'event' }}"
+        then:
+          - alias: Turn off everything that was left on
+            action: homeassistant.turn_off
+            target:
+              entity_id: "{{ left_on }}"
+
+      - alias: Clear this notification on all devices
+        action: notify.all_phones
+        data:
+          message: clear_notification
+          data:
+            tag: devices_left_on
