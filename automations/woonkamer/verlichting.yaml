@@ -39,3 +39,50 @@
         - light.eettafel_6
         - light.eettafel_7
         - light.eettafel_8
+
+- id: woonkamer_light_on_when_dark
+  alias: "Woonkamer: licht aan bij donker"
+  description: >
+    Lichtsensor in de woonkamer. Als het tussen 16:00 en 23:15 vijf minuten
+    donker is en het licht nog uit staat, gaat de scène Herfstgoud aan.
+  mode: single
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.hue_motion_sensor_3_licht
+      below: 10
+      for: "00:05:00"
+    # The illuminance trigger only fires when the value crosses the threshold.
+    # On a day that is already dark before 16:00 this trigger turns on the
+    # light.
+    - trigger: time
+      at: "16:30:00"
+  conditions:
+    - condition: time
+      after: "16:00:00"
+      before: "23:15:00"
+    - condition: numeric_state
+      entity_id: sensor.hue_motion_sensor_3_licht
+      below: 10
+    # Leaves a scene or brightness that was chosen by hand alone.
+    - condition: state
+      entity_id: light.woonkamer_woonkamer
+      state: "off"
+  actions:
+    - alias: Turn on the evening scene
+      action: scene.turn_on
+      target:
+        entity_id: scene.woonkamer_woonkamer_herfstgoud
+
+- id: woonkamer_light_off_at_night
+  alias: "Woonkamer: licht uit om 23:15"
+  description: >
+    Zet elke avond om 23:15 het licht in de woonkamer uit.
+  mode: single
+  triggers:
+    - trigger: time
+      at: "23:15:00"
+  actions:
+    - alias: Turn off the living room lights
+      action: light.turn_off
+      target:
+        entity_id: light.woonkamer_woonkamer

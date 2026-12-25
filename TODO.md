@@ -51,6 +51,15 @@ The config check in CI only validates the schema. Entity ids, Zigbee2MQTT friend
 - [ ] Test on the dining table (eight lights) and the bedroom (four lights): turning slow and fast, turning up from off, and turning down to the minimum without the light turning off.
 - [ ] Alternative to evaluate: bind the dial to the group in Zigbee2MQTT, so dimming also works when Home Assistant is down.
 
+## Living room light when it gets dark
+
+`automations/woonkamer/verlichting.yaml`, the automations `woonkamer_light_on_when_dark` and `woonkamer_light_off_at_night`.
+
+- [ ] There is no illuminance sensor in the living room yet. `sensor.hue_motion_sensor_3_licht` is a placeholder: replace it in the trigger and in the condition. Until then the condition never passes and the light does not turn on.
+- [ ] Verify `light.woonkamer_woonkamer` and `scene.woonkamer_woonkamer_herfstgoud` on the live instance.
+- [ ] Tune the threshold of 10 lx and the times to the new sensor and its position in the room.
+- [ ] Decide what happens at 23:15 when someone is still in the room: the light now always turns off.
+
 ## Aquarium schedule
 
 `packages/aquarium.yaml`, the automation `aquarium_schedule`.
