@@ -1,0 +1,83 @@
+automation:
+  - id: notification_knmi
+    alias: "Notificatie: KNMI waarschuwing"
+    description: >
+      Stuurt een melding naar Discord als het KNMI een weerwaarschuwing afgeeft.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.knmi_waarschuwing
+        from: "off"
+        to: "on"
+    actions:
+      - alias: Send the notification
+        action: notify.discord
+        data:
+          message: ""
+          target: !secret discord_weer
+          data:
+            embed:
+              author:
+                name: KNMI
+                icon_url: https://brands.home-assistant.io/knmi/icon.png
+              color: >-
+                {% set code = trigger.to_state.attributes.code %}
+                {% if code == "groen" %} 3066993
+                {% elif code == "geel" %} 16776960
+                {% elif code == "oranje" %} 16753920
+                {% elif code == "rood" %} 15158332
+                {% else %} 16777215
+                {% endif %}
+              title: >-
+                ⚠️ {{ trigger.to_state.attributes.title }}
+              description: |
+                {{ trigger.to_state.attributes.description }}
+
+                https://www.knmi.nl/nederland-nu/weer/waarschuwingen
+
+  - id: notification_meteoalarm
+    alias: "Notificatie: MeteoAlarm waarschuwing"
+    description: >
+      Stuurt een melding naar Discord als MeteoAlarm een weerwaarschuwing voor
+      de provincie afgeeft.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.meteoalarm_thuis
+        from: "off"
+        to: "on"
+    conditions:
+      # MeteoAlarm sometimes publishes a warning without text, which would
+      # give an empty notification.
+      - condition: template
+        value_template: >-
+          {{
+            trigger.to_state.attributes.headline is not none and
+            trigger.to_state.attributes.description is not none and
+            trigger.to_state.attributes.instruction is not none
+          }}
+    actions:
+      - alias: Send the notification
+        action: notify.discord
+        data:
+          message: ""
+          target: !secret discord_weer
+          data:
+            embed:
+              author:
+                name: MeteoAlarm
+                icon_url: https://brands.home-assistant.io/meteoalarm/icon.png
+              color: >-
+                {% set code = trigger.to_state.attributes.code %}
+                {% if code == "2; yellow; Moderate" %} 16776960
+                {% elif code == "3; orange; Severe" %} 16753920
+                {% elif code == "4; red; High" %} 15158332
+                {% else %} 3066993
+                {% endif %}
+              title: >-
+                ⚠️ {{ trigger.to_state.attributes.headline }}
+              description: |
+                {{ trigger.to_state.attributes.description }}
+                {{ trigger.to_state.attributes.instruction }}
+
+                https://meteoalarm.org/nl/live/region/NL

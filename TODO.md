@@ -62,5 +62,6 @@ The config check in CI only validates the schema. Entity ids, Zigbee2MQTT friend
 ## Restored from the old house, to verify
 
 - [ ] `packages/home_modes.yaml`, automation `devices_left_on`: create the label "Uit bij afwezig" (`uit_bij_afwezig`) and give it to the lights, media players and switches that should be reported and turned off. Without labelled entities the automation does nothing. `notify.all_phones` only reaches the devices of Sander: add the phone of Myrne in `packages/notify.yaml`.
+- [ ] `packages/weather_warnings.yaml`: add `meteoalarm_province` to `secrets.yaml`. Verify `binary_sensor.knmi_waarschuwing`.
 - [ ] `packages/ups.yaml`: verify `sensor.ups_status` and `sensor.ups_resultaat_zelftest`. The beeper switch is left out: it used the device id of the old instance. Check whether the NUT integration now offers buttons for the beeper.
 - [ ] `packages/golf75.yaml`: verify `sensor.golf_7_5_apk_expiration` (RDW) and `sensor.golf_7_5_last_known_location` (SQL sensor in the UI), add `discord_algemeen` to `secrets.yaml` and recreate the two Shortcuts automations on the phones. The picture of the car is left out: it lived in `www/`.
