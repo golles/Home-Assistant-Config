@@ -23,6 +23,7 @@ Keep these invariants in mind for every task:
 ## Conventions
 
 - Language: everything a developer reads is English (ids, variables, comments, blueprints, commit messages, documentation). Everything a resident sees is Dutch (aliases, descriptions, notification texts, names of scenes, rooms and devices).
+- Entity ids: an entity that comes from a device keeps the Dutch id it gets from the device and room name, for example `light.woonkamer_aquarium_licht`. A helper or template entity we define ourselves gets an English entity id and a Dutch name, for example `input_boolean.vacation_mode` named "Vakantiemodus". Give a template entity a `unique_id` and a `default_entity_id`, otherwise the id is derived from the Dutch name.
 - Alias: `"<Plek of onderwerp>: <wat het doet>"`, lower case after the colon, for example `"Kledingkast: licht bij beweging"`. Notifications use `"Notificatie: <onderwerp>"`.
 - Every automation has a Dutch `description` that says which device triggers it and what happens.
 - A new automation gets a readable snake_case `id`, for example `toilet_light_auto`. Existing UUID ids stay as they are.
