@@ -51,6 +51,14 @@ The config check in CI only validates the schema. Entity ids, Zigbee2MQTT friend
 - [ ] Test on the dining table (eight lights) and the bedroom (four lights): turning slow and fast, turning up from off, and turning down to the minimum without the light turning off.
 - [ ] Alternative to evaluate: bind the dial to the group in Zigbee2MQTT, so dimming also works when Home Assistant is down.
 
+## Aquarium schedule
+
+`packages/aquarium.yaml`, the automation `aquarium_schedule`.
+
+- [ ] Verify `sensor.moon_phase` on the live instance. The Moon integration is set up in the UI and the entity id depends on the language at that moment.
+- [ ] The schedule buttons have an English entity id (`button.aquarium_schedule_away`, `button.aquarium_schedule_home`, `button.aquarium_schedule_home_moonlight`). Replace the old ids `button.aquarium_schema_afwezig`, `button.aquarium_schema_thuis` and `button.aquarium_schema_thuis_met_maanlicht` on dashboards.
+- [ ] `full_moon` lasts about one day. Decide whether the moonlight should also run on the days around it.
+
 ## Restored from the old house, to verify
 
 - [ ] `packages/home_modes.yaml`, automation `devices_left_on`: create the label "Uit bij afwezig" (`uit_bij_afwezig`) and give it to the lights, media players and switches that should be reported and turned off. Without labelled entities the automation does nothing. `notify.all_phones` only reaches the devices of Sander: add the phone of Myrne in `packages/notify.yaml`.

@@ -1,6 +1,8 @@
 template:
   - binary_sensor:
       - name: Aquarium status
+        unique_id: aquarium_status
+        default_entity_id: binary_sensor.aquarium_status
         icon: mdi:fishbowl-outline
         state: >
           {{ is_state("light.woonkamer_aquarium_licht", "on") }}
@@ -19,6 +21,8 @@ template:
 
   - button:
       - name: Aquarium schema afwezig
+        unique_id: aquarium_schedule_away
+        default_entity_id: button.aquarium_schedule_away
         press:
           action: ori.set_schedule
           data:
@@ -34,6 +38,8 @@ template:
               - 19,0,0,0,0,0,0 # Nacht
 
       - name: Aquarium schema thuis
+        unique_id: aquarium_schedule_home
+        default_entity_id: button.aquarium_schedule_home
         press:
           action: ori.set_schedule
           data:
@@ -50,6 +56,8 @@ template:
               - 19,0,0,0,0,0,0 # Nacht
 
       - name: Aquarium schema thuis met maanlicht
+        unique_id: aquarium_schedule_home_moonlight
+        default_entity_id: button.aquarium_schedule_home_moonlight
         press:
           action: ori.set_schedule
           data:
@@ -275,3 +283,58 @@ automation:
                     target:
                       entity_id:
                         - switch.aquarium_skimmer_plug
+
+  - id: aquarium_schedule
+    alias: "Aquarium: schema kiezen"
+    description: >
+      Kiest het lichtschema van het aquarium als de vakantiemodus of de
+      maanfase verandert. Afwezig tijdens de vakantiemodus, thuis met maanlicht
+      bij volle maan en anders thuis.
+    # Two changes shortly after each other must both be handled, the last one
+    # decides the schedule.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.vacation_mode
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+      - trigger: state
+        entity_id: sensor.moon_phase
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+    actions:
+      - choose:
+          # Nobody watches the tank during a holiday, so the moonlight is
+          # skipped even when the moon is full.
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.vacation_mode
+                state: "on"
+            sequence:
+              - alias: Set the away schedule
+                action: button.press
+                target:
+                  entity_id: button.aquarium_schedule_away
+
+          - conditions:
+              - condition: state
+                entity_id: sensor.moon_phase
+                state: full_moon
+            sequence:
+              - alias: Set the home schedule with moonlight
+                action: button.press
+                target:
+                  entity_id: button.aquarium_schedule_home_moonlight
+        default:
+          - alias: Set the home schedule
+            action: button.press
+            target:
+              entity_id: button.aquarium_schedule_home
