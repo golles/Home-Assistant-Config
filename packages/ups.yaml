@@ -1,0 +1,41 @@
+automation:
+  - id: ups_state_change
+    alias: "Notificatie: UPS status verandering"
+    description: >
+      Stuurt een melding naar Discord als de status van de UPS verandert,
+      bijvoorbeeld bij stroomuitval of een lege accu.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.ups_status
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+    conditions:
+      # The self test switches to the battery for a moment.
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: sensor.ups_resultaat_zelftest
+            state: In progress
+      # Charging the battery while on mains power is normal operation.
+      - condition: template
+        value_template: >
+          {% set normal = ["Online", "Online Battery Charging"] %}
+          {{ not (trigger.from_state.state in normal and trigger.to_state.state in normal) }}
+    actions:
+      - alias: Send the notification
+        action: notify.discord
+        data:
+          message: ""
+          target: !secret discord_monitoring
+          data:
+            embed:
+              color: >-
+                {{ iif(trigger.to_state.state == "Online", "3066993", "15158332") }}
+              title: 🔋 UPS status
+              description: |
+                {{ trigger.to_state.state }}
