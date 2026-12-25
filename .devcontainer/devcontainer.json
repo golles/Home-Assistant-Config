@@ -36,6 +36,9 @@
         },
         "[yaml]": {
           "editor.defaultFormatter": "esbenp.prettier-vscode"
+        },
+        "[home-assistant]": {
+          "editor.defaultFormatter": "esbenp.prettier-vscode"
         }
       }
     }

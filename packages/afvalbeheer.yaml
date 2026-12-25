@@ -1,18 +1,9 @@
-homeassistant:
-  customize:
-    sensor.purmerend_restafval:
-      friendly_name: Restafval
-      entity_picture: /local/afval/purmerend_restafval.jpg
-    sensor.purmerend_papier:
-      friendly_name: Papier
-      entity_picture: /local/afval/purmerend_papier.jpg
-    sensor.purmerend_bio_afval:
-      friendly_name: Bio
-      entity_picture: /local/afval/purmerend_bio.jpg
-
 automation:
   - id: notification_afval
-    alias: "Notificatie: Afval wordt morgen opgehaald"
+    alias: "Notificatie: afval wordt morgen opgehaald"
+    description: >
+      Stuurt om 19:30 een melding naar Discord als er morgen een container
+      wordt geleegd.
     mode: single
     variables:
       entity: >-
@@ -24,16 +15,20 @@ automation:
             | first
             | default("none")
         }}
+      image: >-
+        {{
+          {
+            "sensor.afvalbeheer_omrin_gft": "gft.jpg",
+            "sensor.afvalbeheer_omrin_restafval": "rest.jpg"
+          }.get(entity)
+        }}
     triggers:
-      trigger: time
-      at: "19:30:00"
+      - trigger: time
+        at: "19:30:00"
     conditions:
       - condition: template
         value_template: >-
           {{ entity != "none" }}
-      - condition: state
-        entity_id: input_boolean.vacation_mode
-        state: "off"
     actions:
       - alias: Send the notification
         action: notify.discord
@@ -41,10 +36,14 @@ automation:
           message: ""
           target: !secret discord_afval
           data:
+            # Discord cannot reach /local/ and rejects the inline SVG in
+            # entity_picture, so the image is sent along as an attachment.
+            images: >-
+              {{ ["/config/www/afval/" ~ image] if image else [] }}
             embed:
               title: 🗑️ Afval
               description: |
-                Morgen wordt de **{{ state_attr(entity, "friendly_name") | upper }}** container geleegd.
+                Morgen wordt de **{{ state_attr(entity, "friendly_name") | replace("Afvalbeheer Omrin ", "") | upper }}** container geleegd.
               thumbnail:
                 url: >-
-                  {{ state_attr(entity, "entity_picture") | replace("/local/", "https://raw.githubusercontent.com/golles/Home-Assistant-Config/refs/heads/main/www/") }}
+                  {{ "attachment://" ~ image if image else none }}

@@ -1,10 +1,13 @@
 automation:
   - id: notification_ip_changed
-    alias: "Notificatie: Externe IP veranderd"
+    alias: "Notificatie: externe IP veranderd"
+    description: >
+      Stuurt een melding naar Discord als het externe IP-adres verandert, zodat
+      de DDNS-update gecontroleerd kan worden.
     mode: single
     triggers:
       - trigger: state
-        entity_id: sensor.myip
+        entity_id: sensor.remote_ip
     conditions:
       - condition: template
         value_template: >-
@@ -20,5 +23,5 @@ automation:
               color: 16753920 # Orange
               title: 🌍 Externe IP gewijzigd
               description: |
-                Nieuwe ip: {{ states('sensor.myip') }}
+                Nieuwe ip: {{ states('sensor.remote_ip') }}
                 Check of de DDNS update gelukt is

@@ -1,6 +1,0 @@
-views:
-  - !include views/voortuin.yaml
-  - !include views/achtertuin.yaml
-  - !include views/buurt.yaml
-  - !include views/auto.yaml
-  - !include views/weer.yaml

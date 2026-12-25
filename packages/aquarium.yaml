@@ -1,9 +1,11 @@
 template:
   - binary_sensor:
       - name: Aquarium status
+        unique_id: aquarium_status
+        default_entity_id: binary_sensor.aquarium_status
         icon: mdi:fishbowl-outline
         state: >
-          {{ is_state("light.aquarium_licht", "on") }}
+          {{ is_state("light.woonkamer_aquarium_licht", "on") }}
         attributes:
           modus: >
             {% set translations = {
@@ -11,18 +13,20 @@ template:
               "automatic": "Automatisch",
               "dynamic": "Dynamisch"
             } %}
-            {{ translations.get(state_attr("light.aquarium_licht", "light_mode"), state_attr("light.aquarium_licht", "light_mode")) }}
+            {{ translations.get(state_attr("light.woonkamer_aquarium_licht", "light_mode"), state_attr("light.woonkamer_aquarium_licht", "light_mode")) }}
           temperatuur: >
-            {{ states("sensor.aquarium_watertemperatuur") }} °C
+            {{ states("sensor.woonkamer_aquarium_watertemperatuur") }} °C
         availability: >
-          {{ states("light.aquarium_licht") not in ("unknown", "unavailable") }}
+          {{ states("light.woonkamer_aquarium_licht") not in ("unknown", "unavailable") }}
 
   - button:
-      - name: Aquarium schema
+      - name: Aquarium schema afwezig
+        unique_id: aquarium_schedule_away
+        default_entity_id: button.aquarium_schedule_away
         press:
           action: ori.set_schedule
           data:
-            device_id: 753a24aab6441d1d21381fa051beb10e
+            device_id: 063944bcd7d120a08e7bebe48289d2f5
             schedule:
               - 10,59,0,0,0,0,0 # Nacht
               - 11,0,15,20,20,25,25 # Zonsopkomst
@@ -34,10 +38,12 @@ template:
               - 19,0,0,0,0,0,0 # Nacht
 
       - name: Aquarium schema thuis
+        unique_id: aquarium_schedule_home
+        default_entity_id: button.aquarium_schedule_home
         press:
           action: ori.set_schedule
           data:
-            device_id: 753a24aab6441d1d21381fa051beb10e
+            device_id: 063944bcd7d120a08e7bebe48289d2f5
             schedule:
               - 8,59,0,0,0,0,0 # Nacht
               - 9,0,20,20,20,25,25 # Zachte zonsopkomst
@@ -49,11 +55,13 @@ template:
               - 18,0,30,20,20,25,30 # Schemer
               - 19,0,0,0,0,0,0 # Nacht
 
-      - name: Aquarium schema met maanlicht
+      - name: Aquarium schema thuis met maanlicht
+        unique_id: aquarium_schedule_home_moonlight
+        default_entity_id: button.aquarium_schedule_home_moonlight
         press:
           action: ori.set_schedule
           data:
-            device_id: 753a24aab6441d1d21381fa051beb10e
+            device_id: 063944bcd7d120a08e7bebe48289d2f5
             schedule:
               - 8,59,0,0,0,0,0 # Nacht
               - 9,0,20,20,20,25,25 # Zachte zonsopkomst
@@ -69,18 +77,22 @@ template:
 
 automation:
   - id: aquarium_monitoring_alert
-    alias: "Notificatie: Aquarium monitoring"
+    alias: "Notificatie: aquarium monitoring"
+    description: >
+      Stuurt een kritieke melding naar Sander als de watertemperatuur te hoog
+      of te laag is, als een stekker van het aquarium lang uit staat of als de
+      verlichting lang niet op automatisch staat.
     mode: parallel
     triggers:
       - trigger: numeric_state
-        entity_id: sensor.aquarium_watertemperatuur
+        entity_id: sensor.woonkamer_aquarium_watertemperatuur
         above: 30
         for:
           minutes: 5
         variables:
           alert_message: Watertemperatuur is te hoog, -STATE-°C
       - trigger: numeric_state
-        entity_id: sensor.aquarium_watertemperatuur
+        entity_id: sensor.woonkamer_aquarium_watertemperatuur
         below: 22
         for:
           minutes: 5
@@ -115,12 +127,7 @@ automation:
         variables:
           alert_message: Skimmer is al een tijd uit
       - trigger: state
-        entity_id: binary_sensor.aquarium_pomp_lekkage_water_leak
-        to: "on"
-        variables:
-          alert_message: Lekkage bij het filter gedetecteerd
-      - trigger: state
-        entity_id: light.aquarium_licht
+        entity_id: light.woonkamer_aquarium_licht
         attribute: effect
         not_to: automatic
         for:
@@ -136,12 +143,14 @@ automation:
             {{ alert_message | replace('-STATE-', states(trigger.entity_id)) }}
           data:
             group: aquarium
-            url: /dashboard-status/aquarium
             push:
               interruption-level: critical
 
   - id: aquarium_airpump_temperature
-    alias: Aquarium luchtpomp bij warmte
+    alias: "Aquarium: luchtpomp bij warmte"
+    description: >
+      Zet elk half uur de luchtpomp aan als het water overdag warmer is dan
+      27 °C, en anders uit.
     mode: single
     triggers:
       - trigger: time_pattern
@@ -149,7 +158,7 @@ automation:
     actions:
       - if:
           - condition: numeric_state
-            entity_id: sensor.aquarium_watertemperatuur
+            entity_id: sensor.woonkamer_aquarium_watertemperatuur
             above: 27
           - condition: time
             after: "08:59:00"
@@ -164,30 +173,20 @@ automation:
               entity_id: switch.aquarium_luchtpomp_plug
 
   - id: aquarium_buttons
-    alias: Aquarium - Knoppen
+    alias: "Aquarium: knoppen"
+    description: >
+      Hue dimmer switch bij het aquarium. Aan wisselt de verlichting tussen
+      automatisch en fel voor onderhoud, uit schakelt pomp en verwarming,
+      omhoog de luchtpomp en omlaag de skimmer.
     mode: single
     triggers:
-      - trigger: device
-        domain: mqtt
-        device_id: bec06935fe26cb7ae7140f1ed8ac9eb2
-        type: action
-        subtype: on_press
-      - trigger: device
-        domain: mqtt
-        device_id: bec06935fe26cb7ae7140f1ed8ac9eb2
-        type: action
-        subtype: off_press
-      - trigger: device
-        domain: mqtt
-        device_id: bec06935fe26cb7ae7140f1ed8ac9eb2
-        type: action
-        subtype: down_press
-      - trigger: device
-        domain: mqtt
-        device_id: bec06935fe26cb7ae7140f1ed8ac9eb2
-        type: action
-        subtype: up_press
-    action:
+      - trigger: mqtt
+        topic: zigbee2mqtt/Aquarium knop/action
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.payload in ['on_press', 'off_press', 'up_press', 'down_press'] }}
+    actions:
       - choose:
           - conditions:
               - condition: template
@@ -195,20 +194,20 @@ automation:
             sequence:
               - if:
                   - condition: state
-                    entity_id: light.aquarium_licht
+                    entity_id: light.woonkamer_aquarium_licht
                     attribute: effect
                     state: automatic
                 then:
                   - alias: Set the light to manual mode
                     action: light.turn_on
                     target:
-                      entity_id: light.aquarium_licht
+                      entity_id: light.woonkamer_aquarium_licht
                     data:
                       effect: manual
                   - alias: Set the light bright for maintenance
                     action: light.turn_on
                     target:
-                      entity_id: light.aquarium_licht
+                      entity_id: light.woonkamer_aquarium_licht
                     data:
                       brightness: 255
                       rgbw_color: [255, 255, 255, 255]
@@ -216,7 +215,7 @@ automation:
                   - alias: Set the light to automatic mode
                     action: light.turn_on
                     target:
-                      entity_id: light.aquarium_licht
+                      entity_id: light.woonkamer_aquarium_licht
                     data:
                       effect: automatic
 
@@ -285,47 +284,57 @@ automation:
                       entity_id:
                         - switch.aquarium_skimmer_plug
 
-  - id: garnalen_bak_verlichting
-    alias: Aquarium - Garnalen bak verlichting
-    mode: single
-    triggers:
-      - trigger: time
-        at: "09:00:00"
-        id: aan
-      - trigger: time
-        at: "19:00:00"
-    actions:
-      - choose:
-          - conditions:
-              - condition: trigger
-                id: aan
-            sequence:
-              - alias: Turn on garnalen bak verlichting
-                action: switch.turn_on
-                entity_id: switch.garnalenbak_verlichting
-        default:
-          - alias: Turn off garnalen bak verlichting
-            action: switch.turn_off
-            entity_id: switch.garnalenbak_verlichting
-
-  - id: aquarium_vakantiemodus_schema
-    alias: Aquarium - Schema bij vakantiemodus
-    mode: single
+  - id: aquarium_schedule
+    alias: "Aquarium: schema kiezen"
+    description: >
+      Kiest het lichtschema van het aquarium als de vakantiemodus of de
+      maanfase verandert. Afwezig tijdens de vakantiemodus, thuis met maanlicht
+      bij volle maan en anders thuis.
+    # Two changes shortly after each other must both be handled, the last one
+    # decides the schedule.
+    mode: queued
     triggers:
       - trigger: state
         entity_id: input_boolean.vacation_mode
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
+      - trigger: state
+        entity_id: sensor.moon_phase
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
     actions:
-      - if:
-          - condition: state
-            entity_id: input_boolean.vacation_mode
-            state: "on"
-        then:
-          - alias: Aquarium schema thuis indrukken
+      - choose:
+          # Nobody watches the tank during a holiday, so the moonlight is
+          # skipped even when the moon is full.
+          - conditions:
+              - condition: state
+                entity_id: input_boolean.vacation_mode
+                state: "on"
+            sequence:
+              - alias: Set the away schedule
+                action: button.press
+                target:
+                  entity_id: button.aquarium_schedule_away
+
+          - conditions:
+              - condition: state
+                entity_id: sensor.moon_phase
+                state: full_moon
+            sequence:
+              - alias: Set the home schedule with moonlight
+                action: button.press
+                target:
+                  entity_id: button.aquarium_schedule_home_moonlight
+        default:
+          - alias: Set the home schedule
             action: button.press
             target:
-              entity_id: button.aquarium_schema_thuis
-        else:
-          - alias: Aquarium schema indrukken
-            action: button.press
-            target:
-              entity_id: button.aquarium_schema
+              entity_id: button.aquarium_schedule_home

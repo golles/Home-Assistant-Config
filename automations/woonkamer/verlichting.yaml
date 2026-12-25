@@ -1,162 +1,41 @@
-- id: auto_light_woonkamer
-  alias: Woonkamer automatisch aan/uit door aanwezigheid
+- id: 755a1867-7219-42af-8098-0115fe429251
+  alias: "Eettafel schakelaar: knoppen en draaiknop"
+  description: >
+    Hue Tap dial switch. Knop 1, 3 en 4 zetten de eettafel op 1, 15 en 50%,
+    knop 2 zet hem uit, de draaiknop dimt alle lampen van de eettafel.
   use_blueprint:
-    path: golles/motion-activated_scenes.yaml
+    path: golles/hue_tap_dial_switch.yaml
     input:
-      day_end_time: 00:00:00
-      motion_entity: binary_sensor.woonkamer_bezetting
-      cool_down: 60
-      light_entity: light.wooneet
-      illuminance_entity: sensor.epl_eettafel_illuminance
-      illuminance_below: 2.2
-      illuminance_above: 25
-      day_start_time: 08:00:00
-      day_scene: scene.wooneet_avond
-      day_scene_before_off: scene.wooneet_nacht
-      night_scene: scene.wooneet_nacht
-      night_scene_before_off: scene.wooneet_nacht
-      no_motion_wait: 15
-
-- id: auto_light_woonkamer_when_someone_arrives_home
-  alias: Automatisch licht aan in de woonkamer wanneer iemand thuis komt
-  mode: single
-  max_exceeded: silent
-  triggers:
-    - trigger: state
-      entity_id: group.residents
-      from: not_home
-      to: home
-  conditions:
-    - condition: numeric_state
-      entity_id: sensor.epl_eettafel_illuminance
-      below: 2.2
-  actions:
-    - alias: Turn on the evening scene
-      action: scene.turn_on
-      target:
-        entity_id: scene.wooneet_avond
-      data:
-        transition: 1
-
-- id: skull_light_woonkamer
-  alias: Skull aan doen als de avond scene actief wordt
-  mode: single
-  max_exceeded: silent
-  triggers:
-    - trigger: state
-      entity_id: light.wooneet
-      to: "off"
-    - trigger: state
-      id: aan
-      entity_id: scene.wooneet_avond
-  actions:
-    - choose:
-        - conditions:
-            - condition: trigger
-              id: aan
-          sequence:
-            - alias: Turn on the skull
-              action: light.turn_on
-              target:
-                entity_id: light.skull
-              data:
-                effect: breathe
-                brightness: 128
-                xy_color:
-                  - 0.701
-                  - 0.299
-      default:
-        - alias: Turn off the skull
-          action: light.turn_off
+      device_name: Eettafel schakelaar
+      button_1:
+        - action: light.turn_on
           target:
-            entity_id: light.skull
-
-- id: tv_lights_based_on_source
-  alias: TV verlichting aanpassen op basis van de bron
-  mode: single
-  max_exceeded: silent
-  triggers:
-    - trigger: state
-      entity_id: media_player.lg_c9
-      attribute: source
-      from:
-        - Jellyfin
-    - trigger: state
-      entity_id: media_player.lg_c9
-      attribute: source
-      to:
-        - Jellyfin
-    - trigger: numeric_state
-      id: illuminance
-      entity_id: sensor.epl_eettafel_illuminance
-      below: 4
-  conditions:
-    - condition: numeric_state
-      entity_id: sensor.epl_eettafel_illuminance
-      below: 4
-    - condition: state
-      entity_id: light.woonkamer
-      state: "on"
-    - condition: template
-      value_template: >-
-        {{
-          trigger.id != "illuminance" or
-          trigger.id == "illuminance" and state_attr("media_player.lg_c9", "source") in ["Jellyfin"]
-        }}
-  actions:
-    - if:
-        - condition: state
-          entity_id: media_player.lg_c9
-          attribute: source
-          state:
-            - Jellyfin
-      then:
-        - alias: Turn on movie scenes
-          action: scene.turn_on
+            entity_id: light.eettafel
           data:
-            entity_id: scene.wooneet_film
-      else:
-        - if:
-            - condition: time
-              # These times macht the times defined in automation auto_light_woonkamer.
-              after: 08:00:00
-              before: 00:00:00
-          then:
-            - alias: Turn on evening scene
-              action: scene.turn_on
-              data:
-                entity_id: scene.wooneet_avond
-          else:
-            - alias: Turn on night scene
-              action: scene.turn_on
-              data:
-                entity_id: scene.wooneet_nacht
-
-- id: disable_automatic_lights_movie_scene
-  alias: Woonkamer automatisch aan/uit door film scene
-  mode: single
-  max_exceeded: silent
-  triggers:
-    - trigger: state
-      id: disable
-      entity_id: scene.wooneet_film
-    - trigger: state
-      entity_id:
-        - scene.wooneet_avond
-        - scene.wooneet_eten
-        - scene.wooneet_nacht
-    - trigger: state
-      entity_id: light.tv
-      to: "off"
-  actions:
-    - if:
-        - condition: trigger
-          id: disable
-      then:
-        - alias: Disable automatic lights
-          action: automation.turn_off
-          entity_id: automation.woonkamer_automatisch_aan_uit_door_aanwezigheid
-      else:
-        - alias: Enable automatic lights
-          action: automation.turn_on
-          entity_id: automation.woonkamer_automatisch_aan_uit_door_aanwezigheid
+            brightness_pct: 1
+      button_2:
+        - action: light.turn_off
+          target:
+            entity_id: light.eettafel
+      button_3:
+        - action: light.turn_on
+          target:
+            entity_id: light.eettafel
+          data:
+            brightness_pct: 15
+      button_4:
+        - action: light.turn_on
+          target:
+            entity_id: light.eettafel
+          data:
+            brightness_pct: 50
+      dial_light: light.eettafel
+      dial_lights:
+        - light.eettafel_1
+        - light.eettafel_2
+        - light.eettafel_3
+        - light.eettafel_4
+        - light.eettafel_5
+        - light.eettafel_6
+        - light.eettafel_7
+        - light.eettafel_8

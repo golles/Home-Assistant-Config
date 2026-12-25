@@ -1,100 +1,152 @@
-sensor:
-  - platform: rest
-    name: Zigbee2MQTT coordinator latest version
-    resource: https://api.github.com/repos/Koenkk/Z-Stack-firmware/releases/latest
-    headers:
-      Accept: application/vnd.github.v3+json
-    value_template: >
-      {% for asset in value_json.assets %}
-        {% if asset.name.startswith("CC2652R_coordinator_") %}
-          {{ asset.name.split("CC2652R_coordinator_")[1].split(".zip")[0] }}
-        {% endif %}
-      {% endfor %}
-    scan_interval: 86400
+script:
+  zigbee_lampen_instellen:
+    alias: Zigbee-lampen instellen
+    description: >
+      Zet alle Zigbee-lampen goed. Opnieuw draaien geeft hetzelfde resultaat,
+      dus draai het na het toevoegen van een nieuwe lamp.
 
-template:
-  - update:
-      - name: Zigbee2MQTT coordinator
-        installed_version: >
-          {{ states('sensor.zigbee2mqtt_bridge_coordinator_version') }}
-        latest_version: >
-          {{ states('sensor.zigbee2mqtt_coordinator_latest_version') }}
-        availability: >
-          {{
-            states("sensor.zigbee2mqtt_bridge_coordinator_version") not in ["unknown", "unavailable"] and
-            states("sensor.zigbee2mqtt_coordinator_latest_version") not in ["unknown", "unavailable"]
-          }}
-        release_url: https://github.com/Koenkk/Z-Stack-firmware/releases
+      1. Opstartgedrag: alle Zigbee2MQTT-lampen (geen groepen) krijgen
+      power-on behavior, helderheid (current level startup) en, als ze
+      kleurtemperatuur hebben, color temp startup op "previous": na
+      stroomuitval komen ze terug zoals ze waren.
 
-automation:
-  - id: zigbee2mqtt_coordinator_update_notification
-    alias: "Notificatie: Zigbee2MQTT coordinator versie update"
-    mode: restart
-    max_exceeded: silent
-    triggers:
-      - alias: When there is an update
-        trigger: state
-        entity_id: update.zigbee2mqtt_coordinator
-        from: "off"
-        to: "on"
-    actions:
-      - alias: Send the notification
-        action: notify.discord
-        data:
-          message: ""
-          target: !secret discord_updates
-          data:
-            embed:
-              author:
-                name: Zigbee2MQTT
-                icon_url: https://www.zigbee2mqtt.io/logo.png
-              title: Coordinator update
-              description: |
-                Versie **{{ states("sensor.zigbee2mqtt_coordinator_latest_version") }}** is beschikbaar!
-                De huidige versie is {{ states("sensor.zigbee2mqtt_bridge_coordinator_version") }}.
-                https://github.com/Koenkk/Z-Stack-firmware/releases/latest
-
-  - id: notification_zigbee_devices_unavailable
-    alias: "Notificatie: Zigbee apparaten niet bereikbaar"
+      2. Standaard scènes: elk device met het label "Standaard scenes" krijgt
+      de standaard scènes als Zigbee-scène. Lampen zonder kleurtemperatuur
+      krijgen alleen de scènes die alleen helderheid gebruiken. Scènes die een
+      device heeft maar die er niet (meer) horen, worden verwijderd; alleen
+      scènes die echt bestaan, dus zonder NOT_FOUND-fouten. Groepen gaan
+      langzaam (4 seconden per commando) om BUSY-fouten te voorkomen.
+    icon: mdi:lightbulb-auto
     mode: single
-    triggers:
-      - trigger: numeric_state
-        entity_id: sensor.count_zigbee_unavailable
-        below: 1
-        variables:
-          color: 3066993 # Green
-          message: Alle Zigbee apparaten zijn weer bereikbaar
-      - trigger: numeric_state
-        entity_id: sensor.count_zigbee_unavailable
-        above: 0
-        for:
-          hours: 3 # Prevent spamming if a device is offline for a little while
-        variables:
-          color: 15158332 # Red
-          message: |
-            De volgende Zigbee apparaten zijn niet bereikbaar:
-            {{
-              state_attr("sensor.count_zigbee_unavailable", "unavailable")
-              | map("regex_replace", "^(.*)$", "- \\1")
-              | join("\n")
-            }}
-    conditions:
-      - alias: Prevent all triggers after reboot
-        condition: template
-        value_template: >
-          {{ (now() - as_datetime(states("sensor.uptime"))).total_seconds() > 300 }}
-    actions:
-      - alias: Send the notification
-        action: notify.discord
-        data:
-          message: ""
-          target: !secret discord_monitoring
-          data:
-            embed:
-              author:
-                name: Zigbee2MQTT
-                icon_url: https://github.com/Koenkk/zigbee2mqtt/raw/master/images/logo.png
-              color: |
-                {{ color | int }}
-              description: |
-                {{ message }}
+    variables:
+      label: standaard_scenes
+      # brightness_only marks the scenes that still make sense on a light
+      # without colour temperature.
+      scenes:
+        - ID: 1
+          name: Helder
+          brightness: 254
+          color_temp: 370
+          brightness_only: true
+        - ID: 2
+          name: Gedimd
+          brightness: 76
+          color_temp: 370
+          brightness_only: true
+        - ID: 3
+          name: Nachtlampje
+          brightness: 1
+          color_temp: 500
+          brightness_only: true
+        - ID: 4
+          name: Rust
+          brightness: 89
+          color_temp: 500
+          brightness_only: false
+        - ID: 5
+          name: Ontspannen
+          brightness: 144
+          color_temp: 447
+          brightness_only: false
+        - ID: 6
+          name: Lezen
+          brightness: 254
+          color_temp: 346
+          brightness_only: false
+        - ID: 7
+          name: Concentreren
+          brightness: 254
+          color_temp: 233
+          brightness_only: false
+        - ID: 8
+          name: Energie
+          brightness: 254
+          color_temp: 156
+          brightness_only: false
+    sequence:
+      # Power-on behaviour goes to every light directly and not to the group:
+      # a group command is a broadcast, and those cause BUSY errors.
+      - repeat:
+          # Only real Zigbee2MQTT devices (identifier zigbee2mqtt_0x<ieee>),
+          # so no groups and no other MQTT lights.
+          for_each: >-
+            {% set ns = namespace(devices=[]) %}
+            {% for device in integration_entities('mqtt')
+               | select('match', 'light\.') | map('device_id')
+               | reject('none') | unique
+               if "'zigbee2mqtt_0x" in device_attr(device, 'identifiers') | string %}
+              {% set ns.devices = ns.devices + [device] %}
+            {% endfor %}
+            {{ ns.devices }}
+          sequence:
+            - variables:
+                light_entity: >-
+                  {{ device_entities(repeat.item) | select('match', 'light\.') | first }}
+                # 65535 is the Zigbee value for "previous".
+                settings: >-
+                  {% set data = {'power_on_behavior': 'previous',
+                                 'level_config': {'current_level_startup': 'previous'}} %}
+                  {% if 'color_temp' in (state_attr(light_entity, 'supported_color_modes') or []) %}
+                    {% set data = dict(data, color_temp_startup=65535) %}
+                  {% endif %}
+                  {{ data }}
+            - action: mqtt.publish
+              data:
+                topic: "zigbee2mqtt/{{ device_attr(repeat.item, 'name') }}/set"
+                payload: "{{ settings | to_json }}"
+            - delay:
+                milliseconds: 500
+      - repeat:
+          for_each: "{{ label_devices(label) }}"
+          sequence:
+            - variables:
+                device_name: "{{ device_attr(repeat.item, 'name') }}"
+                # A scene on a Zigbee group is a broadcast (remove + add). Sent
+                # too quickly after each other, the coordinator answers BUSY.
+                is_group: "{{ device_attr(repeat.item, 'model') == 'Group' }}"
+                light_entity: >-
+                  {{ device_entities(repeat.item) | select('match', 'light\.') | first | default('') }}
+                supports_color_temp: >-
+                  {{ 'color_temp' in (state_attr(light_entity, 'supported_color_modes') or []) }}
+                # The scenes this device should have.
+                wanted: >-
+                  {{ scenes | selectattr('brightness_only')
+                     | list if not supports_color_temp else scenes }}
+                # The scene IDs the device has now, read from the scene entities
+                # Zigbee2MQTT creates: scene.<device>_<ID>_<name>.
+                existing: >-
+                  {% set prefix = 'scene.' ~ (device_name | slugify) ~ '_' %}
+                  {% set ns = namespace(ids=[]) %}
+                  {% for entity in device_entities(repeat.item)
+                     if entity.startswith(prefix) %}
+                    {% set id = entity[prefix | length:].split('_')[0] %}
+                    {% if id | int(-1) >= 0 %}
+                      {% set ns.ids = ns.ids + [id | int] %}
+                    {% endif %}
+                  {% endfor %}
+                  {{ ns.ids | unique | list }}
+                commands: >-
+                  {% set wanted_ids = wanted | map(attribute='ID') | list %}
+                  {% set ns = namespace(cmds=[]) %}
+                  {% for scene in wanted %}
+                    {% set add = {'ID': scene.ID, 'name': scene.name,
+                                  'brightness': scene.brightness,
+                                  'state': 'ON', 'transition': 1} %}
+                    {% if supports_color_temp %}
+                      {% set add = dict(add, color_temp=scene.color_temp) %}
+                    {% endif %}
+                    {% set ns.cmds = ns.cmds + [{'scene_add': add}] %}
+                  {% endfor %}
+                  {% for id in existing if id not in wanted_ids %}
+                    {% set ns.cmds = ns.cmds + [{'scene_remove': id}] %}
+                  {% endfor %}
+                  {{ ns.cmds }}
+            - repeat:
+                for_each: "{{ commands }}"
+                sequence:
+                  - action: mqtt.publish
+                    data:
+                      topic: "zigbee2mqtt/{{ device_name }}/set"
+                      payload: "{{ repeat.item | to_json }}"
+                  - delay:
+                      milliseconds: "{{ 4000 if is_group else 500 }}"

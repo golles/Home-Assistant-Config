@@ -1,0 +1,35 @@
+- id: 8923870b-5d0d-4432-85de-587aa63aec05
+  alias: "Toilet boven schakelaar: licht togglen"
+  description: >
+    Hue wall switch module. Een druk op de knop zet het licht op het
+    toilet boven aan of uit.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Toilet boven schakelaar/action
+      payload: left_press
+  actions:
+    - action: light.toggle
+      target:
+        entity_id: light.toilet_boven
+
+- id: 4fb8e7e3-1215-44db-9645-6daf7ed7cb39
+  alias: "Toilet boven beweging: licht bij beweging"
+  description: >
+    Aqara bewegingssensor (P1) op het toilet boven. Bij beweging en minder dan
+    100 lux gaat het licht aan: overdag Helder, 's nachts Ontspannen. Na 3
+    minuten zonder beweging dimt het naar 15% en 15 seconden later gaat het uit.
+  use_blueprint:
+    path: golles/motion-activated_scenes.yaml
+    input:
+      motion_entity: binary_sensor.toilet_boven_beweging_occupancy
+      light_entity: light.toilet_boven
+      day_start_time: "08:00:00"
+      day_end_time: "00:00:00"
+      day_scene: scene.toilet_boven_1_helder
+      night_scene: scene.toilet_boven_5_ontspannen
+      no_motion_wait: 180
+      dim_brightness: 15
+      dim_duration: 15
+      illuminance_entity: sensor.toilet_boven_beweging_illuminance
+      illuminance_below: 100

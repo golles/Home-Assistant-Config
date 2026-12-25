@@ -1,54 +1,22 @@
-# This feature requires running an mDNS forwarder on your Docker host, e.g., avahi-daemon in reflector mode.
-#
-# In /etc/avahi/avahi-daemon.conf
-# - server section, set cache-entries-max to 0, this prevents zeroconf.NonUniqueNameException.
-# - reflector section, make sure those 3 lines are not commented out.
-#
-# [server]
-# cache-entries-max=0
-#
-# [reflector]
-# enable-reflector=yes
-# reflect-ipv=no
-
-# Restart the Avahi daemon to reload config:
-# sudo service avahi-daemon restart
+# Home Assistant runs with network_mode: host on a VM with a single network
+# interface, so HomeKit's mDNS works without an mDNS reflector or advertise_ip.
 
 homekit:
-  advertise_ip: !secret host_ip
   filter:
     include_entities:
-      - alarm_control_panel.alarmo
-      - cover.keuken
-      - cover.logeerkamer
-      - fan.air_purifier
-      - fan.ventilator
-      - light.keukenkastje_lamp
-      - light.trapkastlamp
-      - light.skull
-      - remote.4k_tv_box
-      - sensor.air_purifier_pm2_5
-      - sensor.particulate_matter_pm_2_5
-      - sensor.toilet_klimaat_humidity
-      - sensor.toilet_klimaat_temperature
-      - switch.3d_printer_plug
+      # Lights. For a Zigbee group only the group is exposed, not its member
+      # lights, so HomeKit does not show every bulb twice.
+      - light.bedlamp_myrne
+      - light.bedlamp_sander
+      - light.kerstboom
+      - light.kledingkast
+      - light.slaapkamer
+      - light.toilet
+      - light.toilet_boven
+      - light.tv_lamp
+      - light.eettafel
+      # Other
       - switch.adguard_home_primary_bescherming
   entity_config:
-    alarm_control_panel.alarmo:
-      name: Alarm
-    cover.keuken:
-      name: Keuken rolgordijn
-    cover.logeerkamer:
-      name: Logeerkamer rolgordijn
-    light.keukenkastje_lamp:
-      name: Keukenkastje
-    light.trapkastlamp:
-      name: Trapkast
-    light.skull:
-      name: Skull
-    remote.4k_tv_box:
-      name: TV Box
-    switch.3d_printer_plug:
-      name: 3D printer
     switch.adguard_home_primary_bescherming:
       name: Internet bescherming

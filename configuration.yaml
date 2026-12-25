@@ -1,8 +1,9 @@
 homeassistant:
   packages: !include_dir_named packages
 
-# Configure a default setup of Home Assistant (frontend, api, etc)
+# Loads default set of integrations. Do not remove.
 default_config:
 
 automation: !include_dir_merge_list automations
 script: !include scripts.yaml
+scene: !include scenes.yaml

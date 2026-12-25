@@ -1,5 +1,12 @@
-external
-www/media/ha-bambulab
+media/
+
+# Installed through the marketplace on the live instance
+themes/
+www/
+
+# Development tooling
+node_modules/
+.claude/settings.local.json
 
 
 # Created by https://www.toptal.com/developers/gitignore/api/osx,linux,git,visualstudiocode,homeassistant

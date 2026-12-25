@@ -1,42 +1,31 @@
-template:
-  - switch:
-      - name: UPS Beeper
-        icon: >
-          {% if is_state("sensor.ups_pieperstatus", "enabled") %}
-            mdi:volume-high
-          {% else %}
-            mdi:volume-off
-          {% endif %}
-        state: >
-          {{ is_state("sensor.ups_pieperstatus", "enabled") }}
-        turn_on:
-          type: beeper_enable
-          device_id: b19f3ccae50bad3167a884a6fdff5e4b
-          domain: nut
-        turn_off:
-          type: beeper_disable
-          device_id: b19f3ccae50bad3167a884a6fdff5e4b
-          domain: nut
-
 automation:
   - id: ups_state_change
     alias: "Notificatie: UPS status verandering"
-    mode: single
+    description: >
+      Stuurt een melding naar Discord als de status van de UPS verandert,
+      bijvoorbeeld bij stroomuitval of een lege accu.
+    mode: queued
     triggers:
       - trigger: state
         entity_id: sensor.ups_status
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
     conditions:
+      # The self test switches to the battery for a moment.
       - condition: not
         conditions:
           - condition: state
             entity_id: sensor.ups_resultaat_zelftest
             state: In progress
+      # Charging the battery while on mains power is normal operation.
       - condition: template
         value_template: >
-          {{
-            trigger.from_state.state not in ["unavailable", "Online", "Online Battery Charging"] and
-            trigger.to_state.state not in ["unavailable", "Online", "Online Battery Charging"]
-          }}
+          {% set normal = ["Online", "Online Battery Charging"] %}
+          {{ not (trigger.from_state.state in normal and trigger.to_state.state in normal) }}
     actions:
       - alias: Send the notification
         action: notify.discord
@@ -46,7 +35,7 @@ automation:
           data:
             embed:
               color: >-
-                {{ iif(is_state("sensor.ups_status", "Online"), "3066993", "15158332") }}
+                {{ iif(trigger.to_state.state == "Online", "3066993", "15158332") }}
               title: 🔋 UPS status
               description: |
-                {{ states("sensor.ups_status") }}
+                {{ trigger.to_state.state }}

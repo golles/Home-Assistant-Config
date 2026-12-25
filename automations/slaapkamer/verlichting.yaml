@@ -1,30 +1,157 @@
-- id: slaapkamer_light_auto
-  alias: Slaapkamerlamp automatisch aan/uit door aanwezigheid
+- id: 1279a62b-ef1d-48ce-a580-f59dfda5ee32
+  alias: "Kledingkast: licht bij beweging"
+  description: >
+    Twee Hue bewegingssensoren in de kledingkast. Bij beweging gaat het licht
+    aan: overdag Helder, 's nachts Ontspannen. Na 30 seconden zonder beweging
+    dimt het naar 15% en 10 seconden later gaat het uit.
   use_blueprint:
     path: golles/motion-activated_scenes.yaml
     input:
-      day_end_time: 00:00:00
-      motion_entity: binary_sensor.slaapkamer_beweging_occupancy
-      cool_down: 60
-      light_entity: light.slaapkamer_plafond_groep
-      illuminance_entity: sensor.slaapkamer_lichtsterkte_illuminance
-      illuminance_below: 10
-      day_start_time: 08:00:00
-      day_scene: scene.slaapkamer_plafond_groep_helder
-      day_scene_before_off: scene.slaapkamer_plafond_groep_gedimd
-      night_scene: scene.slaapkamer_plafond_groep_ontspannen
-      night_scene_before_off: scene.slaapkamer_plafond_groep_nachtlampje
-      no_motion_wait: 15
+      motion_entity:
+        - binary_sensor.kledingkast_beweging_1_occupancy
+        - binary_sensor.kledingkast_beweging_2_occupancy
+      light_entity: light.kledingkast
+      day_start_time: "08:00:00"
+      day_end_time: "00:00:00"
+      day_scene: scene.kledingkast_1_helder
+      night_scene: scene.kledingkast_5_ontspannen
+      no_motion_wait: 30
+      dim_brightness: 15
+      dim_duration: 10
 
-- id: enable_slaapkamer_light_auto
-  alias: Slaapkamerlamp weer automatisch na rolluik open
+- id: cdc62bcb-3b91-4765-a0a1-020f3a32bb21
+  alias: "Slaapkamer schakelaar: knoppen en draaiknop"
+  description: >
+    Hue Tap dial switch. Knop 1 zet de slaapkamer aan (overdag Helder, 's
+    nachts Ontspannen) of uit, knop 2 zet alles uit, knop 3 en 4 de
+    bedlampjes (Nachtlampje), de draaiknop dimt de slaapkamer.
+  use_blueprint:
+    path: golles/hue_tap_dial_switch.yaml
+    input:
+      device_name: Slaapkamer schakelaar
+      button_1:
+        - if:
+            - condition: state
+              entity_id: light.slaapkamer
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.slaapkamer
+              data:
+                transition: 2
+          else:
+            # Helder during the day (08:00-00:00), Ontspannen at night.
+            - action: scene.turn_on
+              target:
+                entity_id: >-
+                  {{ 'scene.slaapkamer_1_helder'
+                     if now() >= today_at('08:00')
+                     else 'scene.slaapkamer_5_ontspannen' }}
+              data:
+                transition: 2
+      button_2:
+        - action: light.turn_off
+          target:
+            entity_id:
+              - light.slaapkamer
+              - light.bedlamp_sander
+              - light.bedlamp_myrne
+      button_3:
+        - if:
+            - condition: state
+              entity_id: light.bedlamp_sander
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.bedlamp_sander
+          else:
+            - action: scene.turn_on
+              target:
+                entity_id: scene.bedlamp_sander_3_nachtlampje
+              data:
+                transition: 1
+      button_4:
+        - if:
+            - condition: state
+              entity_id: light.bedlamp_myrne
+              state: "on"
+          then:
+            - action: light.turn_off
+              target:
+                entity_id: light.bedlamp_myrne
+          else:
+            - action: scene.turn_on
+              target:
+                entity_id: scene.bedlamp_myrne_3_nachtlampje
+              data:
+                transition: 1
+      dial_light: light.slaapkamer
+      dial_lights:
+        - light.slaapkamer_noord
+        - light.slaapkamer_oost
+        - light.slaapkamer_zuid
+        - light.slaapkamer_west
+
+- id: e9e27d13-221d-4e7a-b650-205c7da4df81
+  alias: "Bedlampknopje Sander: bedlamp togglen"
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Sander aan
+    (Nachtlampje) of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
   mode: single
-  max_exceeded: silent
   triggers:
-    - trigger: state
-      entity_id: cover.slaapkamer
-      attribute: current_position
-      to: 100
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Sander/action
+      payload: "off"
   actions:
-    - action: automation.turn_on
-      entity_id: automation.slaapkamerlamp_automatisch_aan_uit_door_aanwezigheid
+    - if:
+        - condition: state
+          entity_id: light.bedlamp_sander
+          state: "on"
+      then:
+        - action: light.turn_off
+          target:
+            entity_id: light.bedlamp_sander
+      else:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.bedlamp_sander_3_nachtlampje
+          data:
+            transition: 1
+
+- id: 6b70a1af-e3a5-488e-a36c-5525e2b378d7
+  alias: "Bedlampknopje Myrne: bedlamp togglen"
+  description: >
+    Hue Smart Button. Een korte druk zet het bedlampje van Myrne aan
+    (Nachtlampje) of uit.
+    De knop stuurt afwisselend on/off; beide worden gebruikt als toggle,
+    zodat het niet uitmaakt of de knop en de lamp uit de pas lopen.
+  mode: single
+  triggers:
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "on"
+    - trigger: mqtt
+      topic: zigbee2mqtt/Bedlampknopje Myrne/action
+      payload: "off"
+  actions:
+    - if:
+        - condition: state
+          entity_id: light.bedlamp_myrne
+          state: "on"
+      then:
+        - action: light.turn_off
+          target:
+            entity_id: light.bedlamp_myrne
+      else:
+        - action: scene.turn_on
+          target:
+            entity_id: scene.bedlamp_myrne_3_nachtlampje
+          data:
+            transition: 1

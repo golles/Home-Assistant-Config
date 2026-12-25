@@ -1,6 +1,9 @@
 automation:
   - id: adguardhome_protection_switches
-    alias: "AdGuard Home: Bescherming schakelaars"
+    alias: "AdGuard Home: bescherming synchroniseren"
+    description: >
+      Houdt de beschermingsschakelaar van de tweede AdGuard Home gelijk aan die
+      van de eerste.
     mode: single
     triggers:
       - trigger: state

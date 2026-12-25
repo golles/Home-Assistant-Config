@@ -1,70 +1,41 @@
-sensor:
-  - platform: p2000
-    name: P2000 Ambulance
-    icon: mdi:ambulance
-    regios: 11
-    disciplines: Ambulancediensten
-    scan_interval: 60
-    radius: 5000
-    nolocation: true
-
-  - platform: p2000
-    name: P2000 Brandweer
-    icon: mdi:fire-truck
-    regios: 11
-    disciplines: Brandweerdiensten
-    scan_interval: 60
-    radius: 5000
-    nolocation: true
-
-  - platform: p2000
-    name: P2000 Dichtbij
-    icon: mdi:alert
-    regios: 11
-    # disciplines: Ambulancediensten,Brandweerdiensten,Politiediensten
-    scan_interval: 60
-    radius: 250
-    nolocation: false
-
-  - platform: p2000
-    name: P2000 Politie
-    icon: mdi:car-emergency
-    regios: 11
-    disciplines: Politiediensten
-    scan_interval: 60
-    radius: 5000
-    nolocation: true
-
-  - platform: p2000
-    name: P2000 Lifeliner 1
-    icon: mdi:helicopter
-    regios: 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25
-    capcodes: 0120901
-    scan_interval: 60
-    nolocation: true
-
 automation:
   - id: notification_p2000
     alias: "Notificatie: P2000 bericht in de buurt"
-    mode: single
+    description: >
+      Stuurt elk nieuw P2000-bericht binnen 250 meter naar Discord, met een
+      kleur en icoon per discipline en een link naar de locatie.
+    mode: queued
     triggers:
       - trigger: state
-        entity_id: sensor.p2000_dichtbij
+        entity_id: sensor.p2000_buurt
+        not_from:
+          - unknown
+          - unavailable
+        not_to:
+          - unknown
+          - unavailable
     conditions:
+      # When the sensor is created again, for example after reloading the
+      # integration, to_state is the last, old message and not a new one.
       - condition: template
-        value_template: "{{ trigger.to_state.state != trigger.from_state.state }}"
+        value_template: "{{ trigger.from_state is not none }}"
+    variables:
+      discipline: >-
+        {{ trigger.to_state.attributes.discipline | default('', true) | lower }}
+      latitude: "{{ trigger.to_state.attributes.latitude }}"
+      longitude: "{{ trigger.to_state.attributes.longitude }}"
+      kind: >-
+        {% if "ambulance" in discipline %}ambulance
+        {%- elif "brandweer" in discipline %}brandweer
+        {%- elif "politie" in discipline %}politie
+        {%- else %}other
+        {%- endif %}
+      icon: >-
+        {{ {"ambulance": "🚑", "brandweer": "🚒", "politie": "🚓"}.get(kind, "🚨") }}
+      # Discord embed colours as decimal RGB; grey for an unknown discipline.
+      color: >-
+        {{ {"ambulance": 16776960, "brandweer": 15158332, "politie": 3447003}.get(kind, 9807270) }}
     actions:
-      - if:
-          - condition: state
-            entity_id: media_player.lg_c9
-            state: "on"
-        then:
-          - alias: Sent a notification to the tv
-            action: notify.lg_c9
-            data:
-              message: >-
-                {{ states("sensor.p2000_dichtbij") }}
-
       - alias: Send the notification
         action: notify.discord
         data:
@@ -72,21 +43,11 @@ automation:
           target: !secret discord_p2000
           data:
             embed:
-              color: >-
-                {% set state = state_attr("sensor.p2000_dichtbij", "discipline") | lower %}
-                {% if "ambulance" in state %} 16776960
-                {% elif "brandweer" in state %} 15158332
-                {% elif "politie" in state %} 3447003
-                {% else %} None
-                {% endif %}
-              title: >-
-                {% set state = state_attr("sensor.p2000_dichtbij", "discipline") | lower %}
-                {% if "ambulance" in state %} 🚑
-                {% elif "brandweer" in state %} 🚒
-                {% elif "politie" in state %} 🚓
-                {% else %}🚨
-                {% endif %}
-                P2000 melding
-              description: |
-                {{ states("sensor.p2000_dichtbij") }}
-                https://www.google.com/maps/search/?api=1&query={{ state_attr("sensor.p2000_dichtbij", "latitude") }},{{ state_attr("sensor.p2000_dichtbij", "longitude") }}
+              color: "{{ color }}"
+              title: "{{ icon }} P2000 melding"
+              description: >-
+                {{ trigger.to_state.state }}
+                {%- if latitude not in [none, 'None', ''] %}
+
+                https://www.google.com/maps/search/?api=1&query={{ latitude }},{{ longitude }}
+                {%- endif %}
